@@ -1,7 +1,9 @@
 version: 2
 updates:
-  - { package-ecosystem: npm, directory: /backend, schedule: { interval: weekly }, open-pull-requests-limit: 5, groups: { nest: { patterns: ["@nestjs/*"] }, prisma: { patterns: ["prisma", "@prisma/*"] } } }
-  - { package-ecosystem: npm, directory: /web, schedule: { interval: weekly }, open-pull-requests-limit: 5 }
+  # TypeScript 7.0 ships only the tsc binary, without the compiler API that the Nest CLI and
+  # typescript-eslint load. The API is due back in 7.1, so skip 7.0.x and let 7.1 through.
+  - { package-ecosystem: npm, directory: /backend, schedule: { interval: weekly }, open-pull-requests-limit: 5, groups: { nest: { patterns: ["@nestjs/*"] }, prisma: { patterns: ["prisma", "@prisma/*"] } }, ignore: [{ dependency-name: typescript, versions: ["7.0.x"] }] }
+  - { package-ecosystem: npm, directory: /web, schedule: { interval: weekly }, open-pull-requests-limit: 5, ignore: [{ dependency-name: typescript, versions: ["7.0.x"] }] }
   - { package-ecosystem: gradle, directory: /android, schedule: { interval: weekly }, open-pull-requests-limit: 5 }
   - { package-ecosystem: github-actions, directory: /, schedule: { interval: monthly } }
   - { package-ecosystem: docker, directory: /backend, schedule: { interval: monthly } }
