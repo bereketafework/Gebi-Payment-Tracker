@@ -2,7 +2,7 @@
 # Gebi web dashboard: build the Vite PWA, serve it from unprivileged nginx on :8080.
 
 # ---- build ---------------------------------------------------------------------------------------
-FROM node:22-alpine AS build
+FROM node:25-alpine AS build
 WORKDIR /app
 ENV CI=true
 COPY package.json package-lock.json .npmrc ./
