@@ -15,7 +15,7 @@ ENV VITE_API_URL=${VITE_API_URL} VITE_SOCKET_URL=${VITE_SOCKET_URL}
 RUN npm run build
 
 # ---- runtime -------------------------------------------------------------------------------------
-FROM nginxinc/nginx-unprivileged:1.29-alpine AS runtime
+FROM nginxinc/nginx-unprivileged:1.31-alpine AS runtime
 LABEL org.opencontainers.image.title="gebi-web" \
       org.opencontainers.image.description="Gebi web dashboard (React PWA)"
 COPY nginx.conf /etc/nginx/conf.d/default.conf
