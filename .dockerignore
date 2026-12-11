@@ -1,0 +1,16 @@
+# Build context is the repo root for backend/Dockerfile; keep it small and secret-free.
+.git
+.github
+**/node_modules
+**/dist
+**/coverage
+**/.env
+**/.env.*
+!**/.env.example
+android
+docs
+infra
+web/dist
+**/*.log
+**/*.keystore
+**/*.jks

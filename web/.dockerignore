@@ -1,0 +1,11 @@
+node_modules
+dist
+dev-dist
+coverage
+.vite
+*.log
+.env
+.env.*
+!.env.example
+Dockerfile
+.dockerignore

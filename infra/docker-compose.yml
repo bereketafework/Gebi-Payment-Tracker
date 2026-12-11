@@ -1,0 +1,169 @@
+# Gebi production stack for a single Ubuntu server.
+#   cd infra && cp .env.example .env && (edit) && docker compose up -d
+# Optional monitoring: docker compose --profile observability up -d
+name: gebi
+
+x-backend: &backend
+  image: ${GEBI_API_IMAGE:-ghcr.io/OWNER/gebi-api}:${GEBI_VERSION:-latest}
+  restart: unless-stopped
+  env_file: .env
+  environment: &backend-env
+    DATABASE_URL: postgresql://${POSTGRES_USER:-gebi}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-gebi}
+    REDIS_URL: redis://redis:6379
+    # GEBI_PUBLIC_URL overrides the https://$GEBI_DOMAIN default (LAN test installs: http://<server ip>).
+    PUBLIC_BASE_URL: ${GEBI_PUBLIC_URL:-https://${GEBI_DOMAIN:?set GEBI_DOMAIN}}
+    CORS_ORIGINS: ${GEBI_PUBLIC_URL:-https://${GEBI_DOMAIN}}
+    TRUST_PROXY: "true"
+    NODE_ENV: production
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+    migrate: { condition: service_completed_successfully }
+  networks: [backend]
+  logging: &logging
+    driver: json-file
+    options: { max-size: "20m", max-file: "5" }
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  tmpfs: ["/tmp"]
+  # Optional credentials (e.g. firebase.json) → FIREBASE_SERVICE_ACCOUNT_FILE=/run/secrets/gebi/firebase.json
+  volumes: ["./secrets:/run/secrets/gebi:ro"]
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-gebi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-gebi}
+    volumes: [pgdata:/var/lib/postgresql/data, ./backups:/backups]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [backend]
+    logging: *logging
+    shm_size: 256mb
+
+  # Valkey = BSD-licensed Redis fork. AOF on and no eviction: BullMQ jobs must never be dropped.
+  redis:
+    image: valkey/valkey:8-alpine
+    restart: unless-stopped
+    command: ["valkey-server", "--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory-policy", "noeviction"]
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    networks: [backend]
+    logging: *logging
+
+  # One-shot: applies pending Prisma migrations before api/worker start.
+  migrate:
+    <<: *backend
+    restart: "no"
+    command: ["node_modules/.bin/prisma", "migrate", "deploy"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    read_only: false
+
+  api:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      APP_ROLE: api
+    expose: ["3000"]
+
+  worker:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      APP_ROLE: worker
+    expose: ["9464"]
+
+  web:
+    image: ${GEBI_WEB_IMAGE:-ghcr.io/OWNER/gebi-web}:${GEBI_VERSION:-latest}
+    restart: unless-stopped
+    networks: [backend]
+    logging: *logging
+    security_opt: ["no-new-privileges:true"]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      GEBI_DOMAIN: ${GEBI_DOMAIN}
+      CADDY_TLS: ${CADDY_TLS:-}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${GEBI_DOWNLOADS_DIR:-./downloads}:/srv/downloads:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [api, web]
+    networks: [backend]
+    logging: *logging
+
+  # ---- observability (docker compose --profile observability up -d) ----------------------------
+  prometheus:
+    profiles: [observability]
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=30d"]
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - promdata:/prometheus
+    networks: [backend]
+    logging: *logging
+
+  loki:
+    profiles: [observability]
+    image: grafana/loki:3.5.0
+    restart: unless-stopped
+    command: ["-config.file=/etc/loki/config.yml"]
+    volumes: [./observability/loki.yml:/etc/loki/config.yml:ro, lokidata:/loki]
+    networks: [backend]
+    logging: *logging
+
+  # Grafana Alloy ships container logs to Loki (Promtail is end-of-life).
+  alloy:
+    profiles: [observability]
+    image: grafana/alloy:v1.10.0
+    restart: unless-stopped
+    command: ["run", "/etc/alloy/config.alloy", "--storage.path=/var/lib/alloy/data"]
+    volumes:
+      - ./observability/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [backend]
+    logging: *logging
+
+  grafana:
+    profiles: [observability]
+    image: grafana/grafana-oss:12.1.0
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD}
+      GF_SERVER_ROOT_URL: https://${GEBI_DOMAIN}/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafanadata:/var/lib/grafana
+    networks: [backend]
+    logging: *logging
+
+networks:
+  backend: {}
+
+volumes:
+  pgdata: {}
+  redisdata: {}
+  caddy_data: {}
+  caddy_config: {}
+  promdata: {}
+  lokidata: {}
+  grafanadata: {}

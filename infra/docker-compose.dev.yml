@@ -1,0 +1,28 @@
+# Local development dependencies only (run the API with `npm run dev` and the web with `npm run dev`).
+#   docker compose -f infra/docker-compose.dev.yml up -d
+# backend/.env: DATABASE_URL=postgresql://gebi:gebi@localhost:5432/gebi  REDIS_URL=redis://localhost:6379
+name: gebi-dev
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment: { POSTGRES_USER: gebi, POSTGRES_PASSWORD: gebi, POSTGRES_DB: gebi }
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: [devpg:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gebi"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: valkey/valkey:8-alpine
+    command: ["valkey-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    ports: ["127.0.0.1:6379:6379"]
+
+  # Catches outgoing email in development: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
+
+volumes:
+  devpg: {}

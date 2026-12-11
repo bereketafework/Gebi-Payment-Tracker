@@ -1,0 +1,1651 @@
+{
+  "schemaVersion": 3,
+  "patternVersion": 3,
+  "minAppVersion": 1,
+  "otpExcludePatterns": [
+    {
+      "source": "\\b(?:your\\s+(?:[A-Za-z]+\\s+)?(?:otp|one[- ]?time\\s+(?:password|passcode|pin|code)|verification\\s+code|security\\s+code|auth(?:entication)?\\s+code|confirmation\\s+code)\\s*(?:is|:)?\\s*\\d{4,8}|use\\s+(?:this\\s+)?(?:otp|verification\\s+code|security\\s+code|confirmation\\s+code|pin|code)\\s*:?\\s*\\d{4,8}|(?:otp|verification\\s+code|security\\s+code|confirmation\\s+code)\\s*(?:is|:)\\s*\\d{4,8})\\b",
+      "flags": "i",
+      "kind": "regex"
+    }
+  ],
+  "peripheralAddresses": [
+    "8888",
+    "9999"
+  ],
+  "personalSenderPattern": "^(?:\\+?251|0)[79]\\d{8}$",
+  "spoofBodyPattern": {
+    "source": "\\b(?:has\\s+been\\s+credited|credited\\s+with|you\\s+have\\s+received|account\\s+[0-9*xX]{4,}|transaction\\s+(?:number|ID)|Ref(?:erence)?\\s*No|E-Money\\s+Account)\\b",
+    "flags": "i"
+  },
+  "fallback": {
+    "amount": {
+      "source": "(?:ETB|USD|EUR|GBP|Birr|Br\\.?)\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)|([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s*(?:ETB|USD|EUR|GBP|Birr|Br\\.?)",
+      "flags": "i",
+      "kind": "regex"
+    },
+    "balance": {
+      "source": "(?:Current|Available|New|Closing|Actual|Ledger|Total|Account|E-Money)?\\s*(?:Account\\s+)?Bal(?:ance)?(?:\\s+of\\s+(?:your\\s+)?(?:account|A/C)\\s+[A-Za-z0-9*xX-]+)?\\s*(?:is|was|:|=)?\\s*(?:ETB|USD|EUR|GBP|Birr|Br\\.?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+      "flags": "i",
+      "kind": "regex"
+    },
+    "incoming": {
+      "source": "\\b(?:credited|credit(?:\\s+alert)?|deposited|deposit|received|inward|cash[- ]?in|top[- ]?up|refund(?:ed)?|cr\\.?)\\b",
+      "flags": "i",
+      "kind": "regex"
+    },
+    "outgoing": {
+      "source": "\\b(?:debited|debit(?:\\s+alert)?|withdrawn|withdrawal|transferred|transfer|sent|paid|payment|purchase|bought|deducted|charged|cash[- ]?out|dr\\.?)\\b",
+      "flags": "i",
+      "kind": "regex"
+    },
+    "counterpartyIncoming": {
+      "source": "(?:from|by)\\s+([A-Za-z0-9 .,'+&()/-]{2,60}?)(?=(?:\\s+(?:on\\b|at\\b|with\\b|for\\b|via\\b|Ref|id=|trx=|Txn|Trans|Acc\\b|A/C\\b|Your\\b|Current\\b|Available\\b|New\\b|Bal|Balance\\b|mbreciept|http))|[.,;\\r\\n]|$)",
+      "flags": "i",
+      "kind": "regex"
+    },
+    "counterpartyOutgoing": {
+      "source": "(?:to|at|for)\\s+([A-Za-z0-9 .,'+&()/-]{2,60}?)(?=(?:\\s+(?:on\\b|at\\b|with\\b|for\\b|via\\b|Ref|id=|trx=|Txn|Trans|Acc\\b|A/C\\b|Your\\b|Current\\b|Available\\b|New\\b|Bal|Balance\\b|mbreciept|http))|[.,;\\r\\n]|$)",
+      "flags": "i",
+      "kind": "regex"
+    },
+    "reference": {
+      "source": "(?:id=|trx=|Ref(?:erence)?\\.?\\s*(?:No\\.?|Number)?\\s*[:#]?\\s*|Txn\\s*(?:ID|No\\.?)\\s*[:#]?\\s*|Trans(?:action)?\\s*(?:ID|No\\.?|Number)\\s*(?:is|[:#])?\\s*|RRN\\s*[:#]?\\s*|receipt/|mbreciept\\.cbe\\.com\\.et/)([A-Z0-9-]{6,32})",
+      "flags": "i",
+      "kind": "regex"
+    },
+    "exclude": {
+      "source": "\\b(?:pin\\s+reset|welcome\\s+to|promotion|promo\\s+code|loan\\s+offer)\\b",
+      "flags": "i",
+      "kind": "regex"
+    }
+  },
+  "providers": [
+    {
+      "key": "cbe",
+      "displayName": "Commercial Bank of Ethiopia",
+      "shortName": "CBE",
+      "type": "bank",
+      "addresses": [
+        "CBE",
+        "CBE-Alert",
+        "CBEAlert",
+        "CBE_Alert",
+        "CommercialBank",
+        "889",
+        "CBEBANK"
+      ],
+      "bodyHints": [
+        "Commercial Bank of Ethiopia",
+        "mbreciept.cbe.com.et",
+        "apps.cbe.com.et"
+      ],
+      "verifier": "cbe",
+      "patterns": [
+        {
+          "id": "cbe.debit.transfer.en.2",
+          "type": "TRANSFER",
+          "direction": "DEBIT",
+          "identifier": {
+            "source": "You\\s+have\\s+(?:successfully\\s+)?transferr?ed\\s+ETB",
+            "flags": "i"
+          },
+          "amount": {
+            "source": "transferr?ed\\s+ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "counterparty": {
+            "source": "to\\s+account\\s+\\S+\\s+\\(([^)]{2,80})\\)|transferr?ed\\s+ETB\\s*[0-9][0-9,.]*\\s+to\\s+(.{2,80}?)\\s+on\\s+\\d",
+            "flags": "i"
+          },
+          "accountSuffix": {
+            "source": "from\\s+(?:your\\s+)?account\\s+[0-9]\\*+([0-9]{4})",
+            "flags": "i"
+          },
+          "fee": {
+            "source": "(?:Service\\s+charge|S\\.\\s*charge)\\s+of\\s+ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "balance": {
+            "source": "Current\\s+Balance\\s+is\\s+ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "reference": {
+            "source": "(?:id=|BranchReceipt/)(FT[A-Z0-9]{10})",
+            "flags": "i"
+          },
+          "receiptUrl": {
+            "source": "(https?://(?:apps\\.cbe\\.com\\.et(?::\\d+)?|mbreciept\\.cbe\\.com\\.et)/[^\\s]+)",
+            "flags": "i"
+          },
+          "currency": "ETB"
+        },
+        {
+          "id": "cbe.credit.en.2",
+          "type": "TRANSFER",
+          "direction": "CREDIT",
+          "identifier": {
+            "source": "has\\s+been\\s+credited\\s+(?:by\\s+.{1,100}?\\s+)?with\\s+ETB",
+            "flags": "i"
+          },
+          "amount": {
+            "source": "credited\\s+(?:by\\s+.{1,100}?\\s+)?with\\s+ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "counterparty": {
+            "source": "credited\\s+by\\s+(.{2,100}?)\\s+with\\s+ETB|with\\s+ETB\\s*[0-9][0-9,.]*\\s+from\\s+(.{1,80}?)(?:,?\\s+on\\s+\\d|\\.\\s)",
+            "flags": "i"
+          },
+          "accountSuffix": {
+            "source": "Account\\s+[0-9]\\*+([0-9]{4})",
+            "flags": "i"
+          },
+          "balance": {
+            "source": "Current\\s+Balance\\s+is\\s+ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "reference": {
+            "source": "(?:id=|BranchReceipt/)(FT[A-Z0-9]{10})",
+            "flags": "i"
+          },
+          "receiptUrl": {
+            "source": "(https?://(?:apps\\.cbe\\.com\\.et(?::\\d+)?|mbreciept\\.cbe\\.com\\.et)/[^\\s]+)",
+            "flags": "i"
+          },
+          "currency": "ETB"
+        },
+        {
+          "id": "cbe.debit.en.2",
+          "type": "TRANSFER",
+          "direction": "DEBIT",
+          "identifier": {
+            "source": "has\\s+been\\s+debited\\s+with\\s+ETB|debit\\s+transaction\\s+of\\s+ETB",
+            "flags": "i"
+          },
+          "amount": {
+            "source": "(?:debited\\s+with|debit\\s+transaction\\s+of)\\s+ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "accountSuffix": {
+            "source": "Account\\s+[0-9]\\*+([0-9]{4})",
+            "flags": "i"
+          },
+          "fee": {
+            "source": "Service\\s+charge\\s+of\\s+ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "balance": {
+            "source": "Current\\s+Balance\\s+is\\s+ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "reference": {
+            "source": "(?:id=|BranchReceipt/)(FT[A-Z0-9]{10})",
+            "flags": "i"
+          },
+          "receiptUrl": {
+            "source": "(https?://(?:apps\\.cbe\\.com\\.et(?::\\d+)?|mbreciept\\.cbe\\.com\\.et)/[^\\s]+)",
+            "flags": "i"
+          },
+          "currency": "ETB",
+          "counterparty": {
+            "source": "debited\\s+with\\s+ETB\\s*[0-9][0-9,.]*\\s+to\\s+(.{2,80}?)\\s+on\\s+\\d",
+            "flags": "i"
+          }
+        },
+        {
+          "id": "cbe.credit.en.1",
+          "type": "TRANSFER",
+          "direction": "CREDIT",
+          "identifier": {
+            "source": "\\b(?:credited|deposited|received|credit\\s+alert)\\b",
+            "flags": "i"
+          },
+          "amount": {
+            "source": "(?:credited|deposited|received)\\s*(?:with|of|by)?\\s*(?:(?:an\\s+)?amount\\s+of\\s+)?(?:ETB|Birr|Br\\.?)\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)|(?:ETB|Birr|Br\\.?)\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s+(?:has\\s+been\\s+|was\\s+|is\\s+)?(?:credited|deposited|received)|([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s*(?:ETB|Birr|Br\\.?)\\s+(?:has\\s+been\\s+|was\\s+|is\\s+)?(?:credited|deposited|received)|(?:credited|deposited|received)\\s*(?:with|of|by)?\\s*([0-9][0-9,]*\\.[0-9]{2})\\b",
+            "flags": "i"
+          },
+          "counterparty": {
+            "source": "(?:from|by)\\s+([A-Za-z0-9 .,'&/-]{2,60}?)(?=(?:\\s+(?:on\\b|with\\b|Ref|id=|Your\\b|Current\\b|Available\\b|Bal|via\\b|mbreciept|http))|[.,;\\r\\n]|$)",
+            "flags": "i"
+          },
+          "balance": {
+            "source": "(?:Current|Available|New)?\\s*Bal(?:ance)?\\s*(?:is|:)?\\s*(?:ETB|Birr|Br\\.?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "reference": {
+            "source": "(?:id=|mbreciept\\.cbe\\.com\\.et/|Ref(?:\\.|erence)?\\s*(?:No\\.?|Number)?\\s*[:#]?\\s*)([A-Z0-9-]{6,32})",
+            "flags": "i"
+          },
+          "fee": {
+            "source": "(?:service\\s+charge|charge|fee|commission)\\s*(?:of|is|:)?\\s*(?:ETB|Birr|Br\\.?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "currency": "ETB"
+        },
+        {
+          "id": "cbe.debit.en.2",
+          "type": "TRANSFER",
+          "direction": "DEBIT",
+          "identifier": {
+            "source": "\\b(?:debited|withdrawn|transferred|paid|debit\\s+alert)\\b",
+            "flags": "i"
+          },
+          "amount": {
+            "source": "(?:debited|withdrawn|transferred|paid)\\s*(?:with|of|by)?\\s*(?:(?:an\\s+)?amount\\s+of\\s+)?(?:ETB|Birr|Br\\.?)\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)|(?:ETB|Birr|Br\\.?)\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s+(?:has\\s+been\\s+|was\\s+|is\\s+)?(?:debited|withdrawn|transferred)|([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s*(?:ETB|Birr|Br\\.?)\\s+(?:has\\s+been\\s+|was\\s+|is\\s+)?(?:debited|withdrawn|transferred)|(?:debited|withdrawn|transferred|paid)\\s*(?:with|of|by)?\\s*([0-9][0-9,]*\\.[0-9]{2})\\b",
+            "flags": "i"
+          },
+          "counterparty": {
+            "source": "debited\\s+with\\s+ETB\\s*[0-9][0-9,.]*\\s+to\\s+(.{2,80}?)\\s+on\\s+\\d",
+            "flags": "i"
+          },
+          "balance": {
+            "source": "(?:Current|Available|New)?\\s*Bal(?:ance)?\\s*(?:is|:)?\\s*(?:ETB|Birr|Br\\.?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "reference": {
+            "source": "(?:id=|mbreciept\\.cbe\\.com\\.et/|Ref(?:\\.|erence)?\\s*(?:No\\.?|Number)?\\s*[:#]?\\s*)([A-Z0-9-]{6,32})",
+            "flags": "i"
+          },
+          "fee": {
+            "source": "(?:service\\s+charge|charge|fee|commission)\\s*(?:of|is|:)?\\s*(?:ETB|Birr|Br\\.?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "currency": "ETB"
+        }
+      ]
+    },
+    {
+      "key": "telebirr",
+      "displayName": "telebirr",
+      "shortName": "telebirr",
+      "type": "wallet",
+      "addresses": [
+        "127",
+        "telebirr",
+        "Telebirr",
+        "EthioTelecom",
+        "Ethio Telecom"
+      ],
+      "bodyHints": [
+        "telebirr",
+        "E-Money Account",
+        "transactioninfo.ethiotelecom.et"
+      ],
+      "verifier": "telebirr",
+      "patterns": [
+        {
+          "id": "telebirr.credit.en.2",
+          "type": "TRANSFER",
+          "direction": "CREDIT",
+          "identifier": {
+            "source": "You\\s+have\\s+received\\s+ETB",
+            "flags": "i"
+          },
+          "amount": {
+            "source": "received\\s+ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "counterparty": {
+            "source": "received\\s+ETB\\s*[0-9][0-9,.]*\\s+from\\s+(.{2,80}?)\\s*\\((?:\\+?251|0)?[0-9*]{4,}\\)|from\\s+(.{2,60}?)\\s+to\\s+your\\s+telebirr",
+            "flags": "i"
+          },
+          "counterpartyAccount": {
+            "source": "\\(((?:\\+?251|0)?[0-9*]{6,})\\)",
+            "flags": "i"
+          },
+          "reference": {
+            "source": "transaction\\s+number\\s+(?:is\\s+)?([A-Z0-9]{8,12})",
+            "flags": "i"
+          },
+          "balance": {
+            "source": "balance\\s+is\\s+ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "receiptUrl": {
+            "source": "(https?://transactioninfo\\.ethiotelecom\\.et/receipt/[A-Za-z0-9]+)",
+            "flags": "i"
+          },
+          "currency": "ETB"
+        },
+        {
+          "id": "telebirr.debit.transfer.en.2",
+          "type": "TRANSFER",
+          "direction": "DEBIT",
+          "identifier": {
+            "source": "You\\s+have\\s+transferred\\s+ETB",
+            "flags": "i"
+          },
+          "amount": {
+            "source": "transferred\\s+ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "counterparty": {
+            "source": "to\\s+(.{2,80}?)\\s*\\((?:\\+?251|0)?[0-9*]{4,}\\)|to\\s+(.{2,60}?)\\s+account\\s+number",
+            "flags": "i"
+          },
+          "counterpartyAccount": {
+            "source": "\\(((?:\\+?251|0)?[0-9*]{6,})\\)|account\\s+number\\s+([0-9]{6,})",
+            "flags": "i"
+          },
+          "reference": {
+            "source": "Your\\s+(?:telebirr\\s+)?transaction\\s+number\\s+is\\s+([A-Z0-9]{8,12})",
+            "flags": "i"
+          },
+          "fee": {
+            "source": "service\\s+fee\\s+(?:\\(including\\s+15%\\s+VAT\\)\\s+)?is\\s+ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "balance": {
+            "source": "balance\\s+is\\s+ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "receiptUrl": {
+            "source": "(https?://transactioninfo\\.ethiotelecom\\.et/receipt/[A-Za-z0-9]+)",
+            "flags": "i"
+          },
+          "currency": "ETB"
+        },
+        {
+          "id": "telebirr.debit.payment.en.2",
+          "type": "PAYMENT",
+          "direction": "DEBIT",
+          "identifier": {
+            "source": "You\\s+have\\s+paid\\s+ETB",
+            "flags": "i"
+          },
+          "amount": {
+            "source": "paid\\s+ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "counterparty": {
+            "source": "purchased\\s+from\\s+(?:[0-9]+\\s*-\\s*)?(.{2,80}?)\\s+on\\s+\\d|paid\\s+ETB\\s*[0-9][0-9,.]*\\s+to\\s+(.{2,80}?)\\s+on\\s+\\d",
+            "flags": "i"
+          },
+          "reference": {
+            "source": "transaction\\s+number\\s+is\\s+([A-Z0-9]{8,12})",
+            "flags": "i"
+          },
+          "balance": {
+            "source": "balance\\s+is\\s+ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "receiptUrl": {
+            "source": "(https?://transactioninfo\\.ethiotelecom\\.et/receipt/[A-Za-z0-9]+)",
+            "flags": "i"
+          },
+          "currency": "ETB"
+        },
+        {
+          "id": "telebirr.credit.en.1",
+          "type": "TRANSFER",
+          "direction": "CREDIT",
+          "identifier": {
+            "source": "\\b(?:have\\s+received|credited)\\b",
+            "flags": "i"
+          },
+          "amount": {
+            "source": "(?:received|credited\\s+with)\\s+(?:ETB|Birr|Br\\.?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)|([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s*(?:ETB|Birr|Br\\.?)\\s+(?:received|credited)",
+            "flags": "i"
+          },
+          "counterparty": {
+            "source": "from\\s+([A-Za-z0-9 .,'+()-]{2,60}?)(?=(?:\\s*(?:\\(\\d{8,15}\\)|\\bon\\b|\\bYour\\b|\\bCurrent\\b|\\bAvailable\\b))|[.,;\\r\\n]|$)",
+            "flags": "i"
+          },
+          "balance": {
+            "source": "(?:current\\s+(?:E-Money\\s+)?(?:Account\\s+)?balance|balance|bal)\\s*(?:is|:)?\\s*(?:ETB|Birr|Br\\.?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "reference": {
+            "source": "(?:transaction\\s+(?:number|ID|id)\\s*(?:is|:)?\\s*|receipt/)([A-Z0-9]{6,25})",
+            "flags": "i"
+          },
+          "fee": {
+            "source": "(?:service\\s+fee|fee|charge)\\s*(?:of|is|:)?\\s*(?:ETB|Birr|Br\\.?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "currency": "ETB"
+        },
+        {
+          "id": "telebirr.debit.en.2",
+          "type": "PAYMENT",
+          "direction": "DEBIT",
+          "identifier": {
+            "source": "\\b(?:have\\s+transferred|have\\s+paid|have\\s+bought|have\\s+withdrawn|debited)\\b",
+            "flags": "i"
+          },
+          "amount": {
+            "source": "(?:transferred|paid|bought(?:\\s+\\w+){0,3}\\s+for|withdrawn|debited(?:\\s+with)?)\\s+(?:ETB|Birr|Br\\.?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)|([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s*(?:ETB|Birr|Br\\.?)\\s+(?:transferred|paid|withdrawn|debited)",
+            "flags": "i"
+          },
+          "counterparty": {
+            "source": "(?:to|for)\\s+([A-Za-z0-9 .,'+()-]{2,60}?)(?=(?:\\s*(?:\\(\\d{8,15}\\)|\\bon\\b|\\bYour\\b|\\bservice\\b|\\bCurrent\\b|\\bAvailable\\b))|[.,;\\r\\n]|$)",
+            "flags": "i"
+          },
+          "balance": {
+            "source": "(?:current\\s+(?:E-Money\\s+)?(?:Account\\s+)?balance|balance|bal)\\s*(?:is|:)?\\s*(?:ETB|Birr|Br\\.?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "reference": {
+            "source": "(?:transaction\\s+(?:number|ID|id)\\s*(?:is|:)?\\s*|receipt/)([A-Z0-9]{6,25})",
+            "flags": "i"
+          },
+          "fee": {
+            "source": "(?:service\\s+fee|fee|charge)\\s*(?:of|is|:)?\\s*(?:ETB|Birr|Br\\.?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "currency": "ETB"
+        }
+      ]
+    },
+    {
+      "key": "cbebirr",
+      "displayName": "CBE Birr",
+      "shortName": "CBE Birr",
+      "type": "wallet",
+      "addresses": [
+        "CBEBirr",
+        "CBE Birr",
+        "CBE-Birr",
+        "882",
+        "849"
+      ],
+      "bodyHints": [
+        "CBE Birr",
+        "CBEBirr"
+      ],
+      "verifier": "cbebirr",
+      "patterns": [
+        {
+          "id": "cbebirr.credit.en.1",
+          "type": "TRANSFER",
+          "direction": "CREDIT",
+          "identifier": {
+            "source": "\\b(?:received|credited|deposited)\\b",
+            "flags": "i"
+          },
+          "amount": {
+            "source": "(?:received|credited(?:\\s+with)?|deposited)\\s+(?:ETB|Birr|Br\\.?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)|([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s*(?:ETB|Birr|Br\\.?)\\s+(?:received|credited|deposited)",
+            "flags": "i"
+          },
+          "counterparty": {
+            "source": "from\\s+([A-Za-z0-9 .,'+()-]{2,60}?)(?=(?:\\s+(?:on\\b|Txn|Ref|Your\\b|Current\\b|Bal))|[.,;\\r\\n]|$)",
+            "flags": "i"
+          },
+          "balance": {
+            "source": "(?:Current|Available|New)?\\s*Bal(?:ance)?\\s*(?:is|:)?\\s*(?:ETB|Birr|Br\\.?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "reference": {
+            "source": "(?:Txn\\s*ID|Transaction\\s*ID|Ref(?:\\.|erence)?)\\s*(?:is|:)?\\s*([A-Z0-9]{6,25})",
+            "flags": "i"
+          },
+          "currency": "ETB"
+        },
+        {
+          "id": "cbebirr.debit.en.2",
+          "type": "PAYMENT",
+          "direction": "DEBIT",
+          "identifier": {
+            "source": "\\b(?:sent|paid|transferred|debited|withdrawn|bought)\\b",
+            "flags": "i"
+          },
+          "amount": {
+            "source": "(?:sent|paid|transferred|debited(?:\\s+with)?|withdrawn|bought)\\s+(?:ETB|Birr|Br\\.?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)|([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s*(?:ETB|Birr|Br\\.?)\\s+(?:sent|paid|transferred|debited|withdrawn)",
+            "flags": "i"
+          },
+          "counterparty": {
+            "source": "(?:to|for)\\s+([A-Za-z0-9 .,'+()-]{2,60}?)(?=(?:\\s+(?:on\\b|Txn|Ref|Your\\b|Current\\b|Bal))|[.,;\\r\\n]|$)",
+            "flags": "i"
+          },
+          "balance": {
+            "source": "(?:Current|Available|New)?\\s*Bal(?:ance)?\\s*(?:is|:)?\\s*(?:ETB|Birr|Br\\.?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "reference": {
+            "source": "(?:Txn\\s*ID|Transaction\\s*ID|Ref(?:\\.|erence)?)\\s*(?:is|:)?\\s*([A-Z0-9]{6,25})",
+            "flags": "i"
+          },
+          "currency": "ETB"
+        }
+      ]
+    },
+    {
+      "key": "hibretbank",
+      "displayName": "Hibret Bank",
+      "shortName": "Hibret",
+      "type": "bank",
+      "addresses": [
+        "HibretBank",
+        "Hibret Bank",
+        "Hibret",
+        "HIBRET",
+        "UnitedBank",
+        "United Bank",
+        "Hibir",
+        "HibirBank",
+        "UB",
+        "811",
+        "995"
+      ],
+      "bodyHints": [
+        "Hibret Bank",
+        "HibretBank",
+        "United Bank",
+        "Hibir Mobile",
+        "Hibir"
+      ],
+      "verifier": null,
+      "patterns": [
+        {
+          "id": "hibretbank.credit.en.1",
+          "type": "TRANSFER",
+          "direction": "CREDIT",
+          "identifier": {
+            "source": "\\b(?:has\\s+been\\s+credited|was\\s+credited|is\\s+credited|credited\\s+(?:with|to|by)|deposited|received|credit\\s+alert|deposit\\s+of)\\b",
+            "flags": "i"
+          },
+          "amount": {
+            "source": "(?:credited|deposited|received|credit\\s+of|deposit\\s+of|amount\\s*:?)\\s*(?:with|of|by|is|:)?\\s*(?:(?:an\\s+)?amount\\s+of\\s+)?(?:ETB|Birr|Br\\.?)\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)|(?:ETB|Birr|Br\\.?)\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s+(?:has\\s+been\\s+|was\\s+|is\\s+)?(?:credited|deposited|received)|([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s*(?:ETB|Birr|Br\\.?)\\s+(?:has\\s+been\\s+|was\\s+|is\\s+)?(?:credited|deposited|received)|(?:credited|deposited|received)\\s*(?:with|of|by)?\\s*([0-9][0-9,]*\\.[0-9]{2})\\b",
+            "flags": "i"
+          },
+          "counterparty": {
+            "source": "(?:from|by)\\s+([A-Za-z0-9 .,'&()/-]{2,60}?)(?=(?:\\s+(?:on\\b|at\\b|with\\b|for\\b|via\\b|Ref|id=|Txn|Trans|Acc\\b|A/C\\b|Your\\b|Current\\b|Available\\b|New\\b|Bal|Balance\\b))|[.,;\\r\\n]|$)",
+            "flags": "i"
+          },
+          "balance": {
+            "source": "(?:Current|Available|New|Closing|Actual|Ledger|Total|Account)?\\s*(?:Account\\s+)?Bal(?:ance)?(?:\\s+of\\s+(?:your\\s+)?(?:account|A/C)\\s+[A-Za-z0-9*xX-]+)?\\s*(?:is|was|:|=)?\\s*(?:ETB|Birr|Br\\.?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "reference": {
+            "source": "(?:id=|Ref(?:\\.|erence)?\\s*(?:No\\.?|Number)?\\s*[:#]?\\s*|Txn\\s*(?:ID|No\\.?)\\s*[:#]?\\s*|Trans(?:action)?\\s*(?:ID|No\\.?)\\s*[:#]?\\s*)([A-Z0-9-]{6,32})",
+            "flags": "i"
+          },
+          "fee": {
+            "source": "(?:service\\s+charge|charge|fee|commission)\\s*(?:of|is|:)?\\s*(?:ETB|Birr|Br\\.?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "currency": "ETB"
+        },
+        {
+          "id": "hibretbank.debit.en.2",
+          "type": "TRANSFER",
+          "direction": "DEBIT",
+          "identifier": {
+            "source": "\\b(?:has\\s+been\\s+debited|was\\s+debited|is\\s+debited|debited\\s+(?:with|from|by)|withdrawn|withdrawal|transferred|paid|debit\\s+alert)\\b",
+            "flags": "i"
+          },
+          "amount": {
+            "source": "(?:debited|withdrawn|withdrawal\\s+of|transferred|transfer\\s+of|paid|debit\\s+of|amount\\s*:?)\\s*(?:with|of|by|is|:)?\\s*(?:(?:an\\s+)?amount\\s+of\\s+)?(?:ETB|Birr|Br\\.?)\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)|(?:ETB|Birr|Br\\.?)\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s+(?:has\\s+been\\s+|was\\s+|is\\s+)?(?:debited|withdrawn|transferred|paid)|([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s*(?:ETB|Birr|Br\\.?)\\s+(?:has\\s+been\\s+|was\\s+|is\\s+)?(?:debited|withdrawn|transferred|paid)|(?:debited|withdrawn|transferred|paid)\\s*(?:with|of|by)?\\s*([0-9][0-9,]*\\.[0-9]{2})\\b",
+            "flags": "i"
+          },
+          "counterparty": {
+            "source": "(?:to|at|for)\\s+([A-Za-z0-9 .,'&()/-]{2,60}?)(?=(?:\\s+(?:on\\b|at\\b|with\\b|for\\b|via\\b|Ref|id=|Txn|Trans|Acc\\b|A/C\\b|Your\\b|Current\\b|Available\\b|New\\b|Bal|Balance\\b))|[.,;\\r\\n]|$)",
+            "flags": "i"
+          },
+          "balance": {
+            "source": "(?:Current|Available|New|Closing|Actual|Ledger|Total|Account)?\\s*(?:Account\\s+)?Bal(?:ance)?(?:\\s+of\\s+(?:your\\s+)?(?:account|A/C)\\s+[A-Za-z0-9*xX-]+)?\\s*(?:is|was|:|=)?\\s*(?:ETB|Birr|Br\\.?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "reference": {
+            "source": "(?:id=|Ref(?:\\.|erence)?\\s*(?:No\\.?|Number)?\\s*[:#]?\\s*|Txn\\s*(?:ID|No\\.?)\\s*[:#]?\\s*|Trans(?:action)?\\s*(?:ID|No\\.?)\\s*[:#]?\\s*)([A-Z0-9-]{6,32})",
+            "flags": "i"
+          },
+          "fee": {
+            "source": "(?:service\\s+charge|charge|fee|commission)\\s*(?:of|is|:)?\\s*(?:ETB|Birr|Br\\.?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "currency": "ETB"
+        }
+      ]
+    },
+    {
+      "key": "awashbank",
+      "displayName": "Awash Bank",
+      "shortName": "Awash",
+      "type": "bank",
+      "addresses": [
+        "AwashBank",
+        "Awash Bank",
+        "AwashBirr",
+        "Awash",
+        "901"
+      ],
+      "bodyHints": [
+        "Awash Bank",
+        "AwashBank",
+        "AwashBirr",
+        "AwashPay",
+        "awashpay.awashbank.com"
+      ],
+      "verifier": "awash",
+      "patterns": [
+        {
+          "id": "awash.credit.en.1",
+          "type": "TRANSFER",
+          "direction": "CREDIT",
+          "identifier": {
+            "source": "has\\s+been\\s+credited\\s+to\\s+your\\s+account",
+            "flags": "i"
+          },
+          "amount": {
+            "source": "ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s+has\\s+been\\s+credited",
+            "flags": "i"
+          },
+          "counterparty": {
+            "source": "from\\s+(.{2,80}?)\\s+on:?\\s+\\d",
+            "flags": "i"
+          },
+          "reference": {
+            "source": "Txn\\s+ID:?\\s*([A-Z0-9]{6,20})",
+            "flags": "i"
+          },
+          "balance": {
+            "source": "balance\\s+is\\s+(?:now\\s+)?(?:ETB\\s*)?([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "receiptUrl": {
+            "source": "(https?://awashpay\\.awashbank\\.com(?::\\d+)?/-[A-Za-z0-9-]+)",
+            "flags": "i"
+          },
+          "currency": "ETB"
+        },
+        {
+          "id": "awash.credit.en.2",
+          "type": "TRANSFER",
+          "direction": "CREDIT",
+          "identifier": {
+            "source": "has\\s+been\\s+credited\\s+with\\s+ETB",
+            "flags": "i"
+          },
+          "amount": {
+            "source": "credited\\s+with\\s+ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "counterparty": {
+            "source": "from\\s+(.{2,80}?)\\s+on\\s+\\d",
+            "flags": "i"
+          },
+          "balance": {
+            "source": "balance(?:\\s+now)?\\s+is\\s+(?:now\\s+)?(?:ETB\\s*)?([0-9][0-9,]*(?:\\.[0-9]{1,2})?)|Available\\s+Balance:?\\s*ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "reference": {
+            "source": "with\\s+reference\\s+([A-Z0-9]{6,20})",
+            "flags": "i"
+          },
+          "receiptUrl": {
+            "source": "(https?://awashpay\\.awashbank\\.com(?::\\d+)?/-[A-Za-z0-9-]+)",
+            "flags": "i"
+          },
+          "currency": "ETB"
+        },
+        {
+          "id": "awash.debit.sent.en.1",
+          "type": "TRANSFER",
+          "direction": "DEBIT",
+          "identifier": {
+            "source": "You\\s+have\\s+sent\\s+ETB",
+            "flags": "i"
+          },
+          "amount": {
+            "source": "sent\\s+ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "counterparty": {
+            "source": "To\\s+\\(?[0-9*]{6,}\\)?\\s*-\\s*(.{2,80}?)\\s+by\\s+Transaction",
+            "flags": "i"
+          },
+          "counterpartyAccount": {
+            "source": "To\\s+\\(([0-9*]{6,})\\)",
+            "flags": "i"
+          },
+          "reference": {
+            "source": "Transaction\\s+ID:?\\s*([A-Z0-9]{6,20})",
+            "flags": "i"
+          },
+          "fee": {
+            "source": "charge-?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "balance": {
+            "source": "Available\\s+Balance\\s+is\\s+(?:ETB\\s*)?([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "receiptUrl": {
+            "source": "(https?://awashpay\\.awashbank\\.com(?::\\d+)?/-[A-Za-z0-9-]+)",
+            "flags": "i"
+          },
+          "currency": "ETB"
+        },
+        {
+          "id": "awash.debit.telebirr.en.1",
+          "type": "TRANSFER",
+          "direction": "DEBIT",
+          "identifier": {
+            "source": "Telebirr\\s+Transfer\\s+of",
+            "flags": "i"
+          },
+          "amount": {
+            "source": "Transfer\\s+of\\s+([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s*ETB",
+            "flags": "i"
+          },
+          "counterparty": {
+            "source": "to\\s+(.{2,60}?)\\s+-\\s+(?:\\+?251|0)[0-9]{9}",
+            "flags": "i"
+          },
+          "counterpartyAccount": {
+            "source": "-\\s+((?:\\+?251|0)[0-9]{9})",
+            "flags": "i"
+          },
+          "reason": {
+            "source": "Reason-\\s*(.{1,80}?),\\s+Charge",
+            "flags": "i"
+          },
+          "fee": {
+            "source": "Charge\\s+([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "balance": {
+            "source": "Balance\\s+is\\s+ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "receiptUrl": {
+            "source": "(https?://awashpay\\.awashbank\\.com(?::\\d+)?/-[A-Za-z0-9-]+)",
+            "flags": "i"
+          },
+          "currency": "ETB"
+        }
+      ]
+    },
+    {
+      "key": "boa",
+      "displayName": "Bank of Abyssinia",
+      "shortName": "BOA",
+      "type": "bank",
+      "addresses": [
+        "BOA",
+        "BoA",
+        "Abyssinia",
+        "Bank of Abyssinia",
+        "AbyssiniaBank",
+        "847",
+        "Apollo"
+      ],
+      "bodyHints": [
+        "Bank of Abyssinia",
+        "cs.bankofabyssinia.com",
+        "Abyssinia"
+      ],
+      "verifier": "boa",
+      "patterns": [
+        {
+          "id": "boa.credit.en.1",
+          "type": "TRANSFER",
+          "direction": "CREDIT",
+          "identifier": {
+            "source": "was\\s+credited\\s+with\\s+ETB",
+            "flags": "i"
+          },
+          "amount": {
+            "source": "credited\\s+with\\s+ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "counterparty": {
+            "source": "credited\\s+with\\s+ETB\\s*[0-9][0-9,.]*\\s+by\\s+(.{2,80}?)\\.(?:\\s|$)",
+            "flags": "i"
+          },
+          "accountSuffix": {
+            "source": "account\\s+[0-9]\\*+([0-9]{2,4})",
+            "flags": "i"
+          },
+          "balance": {
+            "source": "Available\\s+Balance:?\\s*ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "reference": {
+            "source": "trx=(FT[A-Z0-9]{10})",
+            "flags": "i"
+          },
+          "receiptUrl": {
+            "source": "(https?://cs\\.bankofabyssinia\\.com/slip/\\?trx=[A-Za-z0-9]+)",
+            "flags": "i"
+          },
+          "currency": "ETB"
+        },
+        {
+          "id": "boa.debit.en.1",
+          "type": "TRANSFER",
+          "direction": "DEBIT",
+          "identifier": {
+            "source": "was\\s+debited\\s+with\\s+ETB",
+            "flags": "i"
+          },
+          "amount": {
+            "source": "debited\\s+with\\s+ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "accountSuffix": {
+            "source": "account\\s+[0-9]\\*+([0-9]{2,4})",
+            "flags": "i"
+          },
+          "balance": {
+            "source": "Available\\s+Balance:?\\s*ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "reference": {
+            "source": "trx=(FT[A-Z0-9]{10})",
+            "flags": "i"
+          },
+          "receiptUrl": {
+            "source": "(https?://cs\\.bankofabyssinia\\.com/slip/\\?trx=[A-Za-z0-9]+)",
+            "flags": "i"
+          },
+          "currency": "ETB"
+        }
+      ]
+    },
+    {
+      "key": "dashenbank",
+      "displayName": "Dashen Bank",
+      "shortName": "Dashen",
+      "type": "bank",
+      "addresses": [
+        "DashenBank",
+        "Dashen Bank",
+        "Dashen",
+        "Amole",
+        "DashenSuperApp",
+        "996",
+        "Dashen Super App"
+      ],
+      "bodyHints": [
+        "Dashen Bank",
+        "DashenBank",
+        "Amole",
+        "Dashen Super App"
+      ],
+      "verifier": "dashen",
+      "patterns": [
+        {
+          "id": "dashen.debit.wallet.en.1",
+          "type": "TRANSFER",
+          "direction": "DEBIT",
+          "identifier": {
+            "source": "has\\s+been\\s+debited\\s+from\\s+your\\s+account",
+            "flags": "i"
+          },
+          "amount": {
+            "source": "ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s+has\\s+been\\s+debited",
+            "flags": "i"
+          },
+          "counterparty": {
+            "source": "credited\\s+to\\s+the\\s+(.{2,60}?)\\s+on\\s+\\d",
+            "flags": "i"
+          },
+          "accountSuffix": {
+            "source": "account\\s+'?[0-9]{2,6}\\*+([0-9]{3,4})'?",
+            "flags": "i"
+          },
+          "fee": {
+            "source": "service\\s+fee\\s+of\\s+ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "balance": {
+            "source": "balance\\s+is\\s+ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "reference": {
+            "source": "receipt/([A-Z0-9]{12,20})",
+            "flags": "i"
+          },
+          "receiptUrl": {
+            "source": "(https?://receipts?\\.dashen(?:superapp|banksc)\\.com/receipt/[A-Za-z0-9]+)",
+            "flags": "i"
+          },
+          "currency": "ETB"
+        },
+        {
+          "id": "dashen.credit.en.1",
+          "type": "TRANSFER",
+          "direction": "CREDIT",
+          "identifier": {
+            "source": "has\\s+been\\s+credited\\s+with\\s+ETB|You\\s+have\\s+received\\s+ETB",
+            "flags": "i"
+          },
+          "amount": {
+            "source": "(?:credited\\s+with|received)\\s+ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "counterparty": {
+            "source": "from\\s+(.{2,80}?)\\s+(?:Ref\\s+No|on\\s+(?:on\\s+)?\\d)",
+            "flags": "i"
+          },
+          "accountSuffix": {
+            "source": "account\\s+'?[0-9]{2,6}\\*+([0-9]{3,4})'?",
+            "flags": "i"
+          },
+          "balance": {
+            "source": "balance\\s+is\\s+ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "reference": {
+            "source": "receipt/([A-Z0-9]{12,20})|Ref\\s+No:?\\s*([A-Z0-9]{8,20})",
+            "flags": "i"
+          },
+          "receiptUrl": {
+            "source": "(https?://receipts?\\.dashen(?:superapp|banksc)\\.com/receipt/[A-Za-z0-9]+)",
+            "flags": "i"
+          },
+          "currency": "ETB"
+        },
+        {
+          "id": "dashen.debit.en.1",
+          "type": "TRANSFER",
+          "direction": "DEBIT",
+          "identifier": {
+            "source": "has\\s+been\\s+debited\\s+with\\s+ETB|is\\s+debited\\s+with\\s+ETB",
+            "flags": "i"
+          },
+          "amount": {
+            "source": "debited\\s+with\\s+ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "accountSuffix": {
+            "source": "account\\s+'?[0-9]{2,6}\\*+([0-9]{3,4})'?",
+            "flags": "i"
+          },
+          "fee": {
+            "source": "service\\s+fee\\s+of\\s+ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "balance": {
+            "source": "balance\\s+is\\s+ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "reference": {
+            "source": "receipt/([A-Z0-9]{12,20})",
+            "flags": "i"
+          },
+          "receiptUrl": {
+            "source": "(https?://receipts?\\.dashen(?:superapp|banksc)\\.com/receipt/[A-Za-z0-9]+)",
+            "flags": "i"
+          },
+          "currency": "ETB"
+        }
+      ]
+    },
+    {
+      "key": "coopbank",
+      "displayName": "Cooperative Bank of Oromia",
+      "shortName": "CoopBank",
+      "type": "bank",
+      "addresses": [
+        "CoopBank",
+        "Coop Bank",
+        "CooPay",
+        "COOP",
+        "CoopayEbirr",
+        "841",
+        "CBO",
+        "COOPayEBIRR"
+      ],
+      "bodyHints": [
+        "Cooperative Bank of Oromia",
+        "CoopBank",
+        "CooPay"
+      ],
+      "verifier": "ebirr",
+      "patterns": []
+    },
+    {
+      "key": "mpesa",
+      "displayName": "M-Pesa Safaricom Ethiopia",
+      "shortName": "M-Pesa",
+      "type": "wallet",
+      "addresses": [
+        "MPESA",
+        "M-PESA",
+        "M-Pesa",
+        "Safaricom"
+      ],
+      "bodyHints": [
+        "M-PESA",
+        "MPESA"
+      ],
+      "verifier": "mpesa",
+      "patterns": [
+        {
+          "id": "mpesa.credit.en.2",
+          "type": "TRANSFER",
+          "direction": "CREDIT",
+          "identifier": {
+            "source": "you\\s+have\\s+received\\s+[0-9][0-9,.]*\\s*Birr",
+            "flags": "i"
+          },
+          "amount": {
+            "source": "received\\s+([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s*Birr",
+            "flags": "i"
+          },
+          "counterparty": {
+            "source": "from\\s+(?:[0-9]+\\s*[-\\u2013]\\s*)?(.{2,60}?)\\s+on\\s+\\d",
+            "flags": "i"
+          },
+          "reference": {
+            "source": "Transaction\\s+number\\s+(?:is\\s+)?([A-Z0-9]{10})",
+            "flags": "i"
+          },
+          "balance": {
+            "source": "M-PESA\\s+balance\\s+is\\s+([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s*Birr",
+            "flags": "i"
+          },
+          "currency": "ETB"
+        },
+        {
+          "id": "mpesa.debit.payment.en.2",
+          "type": "PAYMENT",
+          "direction": "DEBIT",
+          "identifier": {
+            "source": "you\\s+have\\s+(?:successfully\\s+)?paid\\s+[0-9][0-9,.]*\\s*Birr",
+            "flags": "i"
+          },
+          "amount": {
+            "source": "paid\\s+([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s*Birr",
+            "flags": "i"
+          },
+          "counterparty": {
+            "source": "paid\\s+[0-9][0-9,.]*\\s*Birr\\s+to\\s+(?:[0-9]+\\s*[-\\u2013]\\s*)?(.{2,60}?)\\s+(?:on|for)\\s",
+            "flags": "i"
+          },
+          "reference": {
+            "source": "Transaction\\s+number\\s+(?:is\\s+)?([A-Z0-9]{10})",
+            "flags": "i"
+          },
+          "fee": {
+            "source": "Transaction\\s+Fee\\s+([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s*Birr",
+            "flags": "i"
+          },
+          "balance": {
+            "source": "M-PESA\\s+balance\\s+is\\s+([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s*Birr",
+            "flags": "i"
+          },
+          "currency": "ETB"
+        },
+        {
+          "id": "mpesa.credit.en.1",
+          "type": "TRANSFER",
+          "direction": "CREDIT",
+          "identifier": {
+            "source": "\\b(?:received|credited)\\b",
+            "flags": "i"
+          },
+          "amount": {
+            "source": "(?:ETB|Birr|Br\\.?)\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s+(?:received|credited)|(?:received|credited)\\s+(?:ETB|Birr|Br\\.?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "counterparty": {
+            "source": "from\\s+([A-Za-z0-9 .,'+()-]{2,60}?)(?=(?:\\s+(?:on\\b|at\\b|New\\s+M-?PESA|Balance|Bal))|[.,;\\r\\n]|$)",
+            "flags": "i"
+          },
+          "balance": {
+            "source": "(?:New\\s+M-?PESA\\s+balance|balance|bal)\\s*(?:is|:)?\\s*(?:ETB|Birr|Br\\.?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "reference": {
+            "source": "^([A-Z0-9]{8,14})\\s+Confirmed",
+            "flags": "i"
+          },
+          "currency": "ETB"
+        },
+        {
+          "id": "mpesa.debit.en.2",
+          "type": "TRANSFER",
+          "direction": "DEBIT",
+          "identifier": {
+            "source": "\\b(?:sent|paid|transferred|withdrawn|bought)\\b",
+            "flags": "i"
+          },
+          "amount": {
+            "source": "(?:ETB|Birr|Br\\.?)\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s+(?:sent|paid|transferred|withdrawn)|(?:sent|paid|transferred|withdrawn|bought)\\s+(?:ETB|Birr|Br\\.?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "counterparty": {
+            "source": "(?:to|for)\\s+([A-Za-z0-9 .,'+()-]{2,60}?)(?=(?:\\s+(?:on\\b|at\\b|New\\s+M-?PESA|Balance|Bal))|[.,;\\r\\n]|$)",
+            "flags": "i"
+          },
+          "balance": {
+            "source": "(?:New\\s+M-?PESA\\s+balance|balance|bal)\\s*(?:is|:)?\\s*(?:ETB|Birr|Br\\.?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "reference": {
+            "source": "^([A-Z0-9]{8,14})\\s+Confirmed",
+            "flags": "i"
+          },
+          "currency": "ETB"
+        }
+      ]
+    },
+    {
+      "key": "zemenbank",
+      "displayName": "Zemen Bank",
+      "shortName": "Zemen",
+      "type": "bank",
+      "addresses": [
+        "ZemenBank",
+        "Zemen Bank",
+        "Zemen",
+        "942"
+      ],
+      "bodyHints": [
+        "Zemen Bank",
+        "ZemenBank",
+        "share.zemenbank.com"
+      ],
+      "verifier": "zemen",
+      "patterns": [
+        {
+          "id": "zemen.credit.en.1",
+          "type": "TRANSFER",
+          "direction": "CREDIT",
+          "identifier": {
+            "source": "has\\s+been\\s+credited\\s+with\\s+ETB\\s*[0-9][0-9,.]*\\s+from\\s+.{2,80}?\\s+with\\s+reference",
+            "flags": "i"
+          },
+          "amount": {
+            "source": "credited\\s+with\\s+ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "counterparty": {
+            "source": "from\\s+(.{2,80}?)\\s+with\\s+reference",
+            "flags": "i"
+          },
+          "accountSuffix": {
+            "source": "account\\s+[0-9]{2,4}[xX*]+([0-9]{4})",
+            "flags": "i"
+          },
+          "reference": {
+            "source": "with\\s+reference\\s+([A-Z0-9]{10,20})",
+            "flags": "i"
+          },
+          "balance": {
+            "source": "Current\\s+Balance\\s+is\\s+ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "currency": "ETB"
+        },
+        {
+          "id": "zemen.debit.en.1",
+          "type": "TRANSFER",
+          "direction": "DEBIT",
+          "identifier": {
+            "source": "has\\s+been\\s+debited\\s+with\\s+ETB\\s*[0-9][0-9,.]*\\s+to\\s+.{2,80}?\\s+with\\s+reference",
+            "flags": "i"
+          },
+          "amount": {
+            "source": "debited\\s+with\\s+ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "counterparty": {
+            "source": "debited\\s+with\\s+ETB\\s*[0-9][0-9,.]*\\s+to\\s+(.{2,80}?)\\s*\\(",
+            "flags": "i"
+          },
+          "counterpartyAccount": {
+            "source": "\\(([0-9]{6,})\\)",
+            "flags": "i"
+          },
+          "accountSuffix": {
+            "source": "account\\s+[0-9]{2,4}[xX*]+([0-9]{4})",
+            "flags": "i"
+          },
+          "reference": {
+            "source": "with\\s+reference\\s+([A-Z0-9]{10,20})",
+            "flags": "i"
+          },
+          "balance": {
+            "source": "Current\\s+Balance\\s+is\\s+ETB\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "receiptUrl": {
+            "source": "(https?://share\\.zemenbank\\.com/(?:ft|rt)/[A-Za-z0-9]+/pdf)",
+            "flags": "i"
+          },
+          "currency": "ETB"
+        },
+        {
+          "id": "zemen.debit.pos.en.1",
+          "type": "PAYMENT",
+          "direction": "DEBIT",
+          "identifier": {
+            "source": "POS\\s+transaction\\s+has\\s+been\\s+made",
+            "flags": "i"
+          },
+          "amount": {
+            "source": "Birr\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s+POS",
+            "flags": "i"
+          },
+          "accountSuffix": {
+            "source": "A/c\\s+No\\.?\\s+[0-9]{2,4}[xX*]+([0-9]{4})",
+            "flags": "i"
+          },
+          "reference": {
+            "source": "/(?:ft|rt)/[0-9]{8}([A-Z0-9]{10,20})/pdf",
+            "flags": "i"
+          },
+          "balance": {
+            "source": "Available\\s+Bal\\.?\\s+is\\s+Birr\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "receiptUrl": {
+            "source": "(https?://share\\.zemenbank\\.com/(?:ft|rt)/[A-Za-z0-9]+/pdf)",
+            "flags": "i"
+          },
+          "currency": "ETB"
+        }
+      ]
+    },
+    {
+      "key": "wegagenbank",
+      "displayName": "Wegagen Bank",
+      "shortName": "Wegagen",
+      "type": "bank",
+      "addresses": [
+        "WegagenBank",
+        "Wegagen Bank",
+        "Wegagen",
+        "866"
+      ],
+      "bodyHints": [
+        "Wegagen Bank",
+        "WegagenBank"
+      ],
+      "verifier": "wegagen",
+      "patterns": []
+    },
+    {
+      "key": "nibbank",
+      "displayName": "Nib International Bank",
+      "shortName": "Nib",
+      "type": "bank",
+      "addresses": [
+        "NibBank",
+        "Nib Bank",
+        "NIB",
+        "NibInternationalBank",
+        "729"
+      ],
+      "bodyHints": [
+        "Nib Bank",
+        "Nib International Bank",
+        "NIB Bank"
+      ],
+      "verifier": "ebirr",
+      "patterns": []
+    },
+    {
+      "key": "oromiabank",
+      "displayName": "Oromia Bank",
+      "shortName": "Oromia",
+      "type": "bank",
+      "addresses": [
+        "OromiaBank",
+        "Oromia Bank",
+        "OIB",
+        "OroCash"
+      ],
+      "bodyHints": [
+        "Oromia Bank",
+        "Oromia International Bank"
+      ],
+      "verifier": null,
+      "patterns": []
+    },
+    {
+      "key": "abaybank",
+      "displayName": "Abay Bank",
+      "shortName": "Abay",
+      "type": "bank",
+      "addresses": [
+        "AbayBank",
+        "Abay Bank",
+        "Abay"
+      ],
+      "bodyHints": [
+        "Abay Bank",
+        "AbayBank"
+      ],
+      "verifier": "abay",
+      "patterns": []
+    },
+    {
+      "key": "enatbank",
+      "displayName": "Enat Bank",
+      "shortName": "Enat",
+      "type": "bank",
+      "addresses": [
+        "EnatBank",
+        "Enat Bank",
+        "Enat"
+      ],
+      "bodyHints": [
+        "Enat Bank",
+        "EnatBank"
+      ],
+      "verifier": null,
+      "patterns": []
+    },
+    {
+      "key": "berhanbank",
+      "displayName": "Berhan Bank",
+      "shortName": "Berhan",
+      "type": "bank",
+      "addresses": [
+        "BerhanBank",
+        "Berhan Bank",
+        "Berhan"
+      ],
+      "bodyHints": [
+        "Berhan Bank",
+        "BerhanBank"
+      ],
+      "verifier": null,
+      "patterns": []
+    },
+    {
+      "key": "bunnabank",
+      "displayName": "Bunna Bank",
+      "shortName": "Bunna",
+      "type": "bank",
+      "addresses": [
+        "BunnaBank",
+        "Bunna Bank",
+        "Bunna"
+      ],
+      "bodyHints": [
+        "Bunna Bank",
+        "BunnaBank"
+      ],
+      "verifier": "bunna",
+      "patterns": []
+    },
+    {
+      "key": "amharabank",
+      "displayName": "Amhara Bank",
+      "shortName": "Amhara",
+      "type": "bank",
+      "addresses": [
+        "AmharaBank",
+        "Amhara Bank",
+        "Amhara"
+      ],
+      "bodyHints": [
+        "Amhara Bank",
+        "AmharaBank"
+      ],
+      "verifier": "amhara",
+      "patterns": []
+    },
+    {
+      "key": "ahadubank",
+      "displayName": "Ahadu Bank",
+      "shortName": "Ahadu",
+      "type": "bank",
+      "addresses": [
+        "AhaduBank",
+        "Ahadu Bank",
+        "Ahadu"
+      ],
+      "bodyHints": [
+        "Ahadu Bank",
+        "AhaduBank"
+      ],
+      "verifier": null,
+      "patterns": []
+    },
+    {
+      "key": "hijrabank",
+      "displayName": "Hijra Bank",
+      "shortName": "Hijra",
+      "type": "bank",
+      "addresses": [
+        "HijraBank",
+        "Hijra Bank",
+        "Hijra"
+      ],
+      "bodyHints": [
+        "Hijra Bank",
+        "HijraBank"
+      ],
+      "verifier": "hijra",
+      "patterns": []
+    },
+    {
+      "key": "zamzambank",
+      "displayName": "ZamZam Bank",
+      "shortName": "ZamZam",
+      "type": "bank",
+      "addresses": [
+        "ZamZamBank",
+        "ZamZam Bank",
+        "ZamZam",
+        "Zamzam"
+      ],
+      "bodyHints": [
+        "ZamZam Bank",
+        "ZamZamBank"
+      ],
+      "verifier": null,
+      "patterns": []
+    },
+    {
+      "key": "addisbank",
+      "displayName": "Addis International Bank",
+      "shortName": "Addis",
+      "type": "bank",
+      "addresses": [
+        "AddisBank",
+        "Addis Bank",
+        "Addis"
+      ],
+      "bodyHints": [
+        "Addis International Bank",
+        "Addis Bank"
+      ],
+      "verifier": null,
+      "patterns": []
+    },
+    {
+      "key": "anbesabank",
+      "displayName": "Lion International Bank",
+      "shortName": "Anbesa",
+      "type": "bank",
+      "addresses": [
+        "AnbesaBank",
+        "Anbesa Bank",
+        "LionBank",
+        "Lion Bank",
+        "Anbesa"
+      ],
+      "bodyHints": [
+        "Lion International Bank",
+        "Anbesa Bank"
+      ],
+      "verifier": null,
+      "patterns": []
+    },
+    {
+      "key": "globalbank",
+      "displayName": "Global Bank Ethiopia",
+      "shortName": "Global",
+      "type": "bank",
+      "addresses": [
+        "GlobalBank",
+        "Global Bank",
+        "DebubGlobal"
+      ],
+      "bodyHints": [
+        "Global Bank Ethiopia",
+        "Debub Global Bank"
+      ],
+      "verifier": null,
+      "patterns": []
+    },
+    {
+      "key": "gadaabank",
+      "displayName": "Gadaa Bank",
+      "shortName": "Gadaa",
+      "type": "bank",
+      "addresses": [
+        "GadaaBank",
+        "Gadaa Bank",
+        "Gadaa"
+      ],
+      "bodyHints": [
+        "Gadaa Bank"
+      ],
+      "verifier": null,
+      "patterns": []
+    },
+    {
+      "key": "gohbetochbank",
+      "displayName": "Goh Betoch Bank",
+      "shortName": "Goh Betoch",
+      "type": "bank",
+      "addresses": [
+        "GohBetoch",
+        "Goh Betoch",
+        "GohBank"
+      ],
+      "bodyHints": [
+        "Goh Betoch Bank"
+      ],
+      "verifier": null,
+      "patterns": []
+    },
+    {
+      "key": "omobank",
+      "displayName": "Omo Bank",
+      "shortName": "Omo",
+      "type": "bank",
+      "addresses": [
+        "OmoBank",
+        "Omo Bank"
+      ],
+      "bodyHints": [
+        "Omo Bank"
+      ],
+      "verifier": null,
+      "patterns": []
+    },
+    {
+      "key": "rammisbank",
+      "displayName": "Rammis Bank",
+      "shortName": "Rammis",
+      "type": "bank",
+      "addresses": [
+        "RammisBank",
+        "Rammis Bank",
+        "Rammis"
+      ],
+      "bodyHints": [
+        "Rammis Bank"
+      ],
+      "verifier": "rammis",
+      "patterns": []
+    },
+    {
+      "key": "shabellebank",
+      "displayName": "Shabelle Bank",
+      "shortName": "Shabelle",
+      "type": "bank",
+      "addresses": [
+        "ShabelleBank",
+        "Shabelle Bank",
+        "Shabelle"
+      ],
+      "bodyHints": [
+        "Shabelle Bank"
+      ],
+      "verifier": null,
+      "patterns": []
+    },
+    {
+      "key": "sidamabank",
+      "displayName": "Sidama Bank",
+      "shortName": "Sidama",
+      "type": "bank",
+      "addresses": [
+        "SidamaBank",
+        "Sidama Bank",
+        "Sidama"
+      ],
+      "bodyHints": [
+        "Sidama Bank"
+      ],
+      "verifier": null,
+      "patterns": []
+    },
+    {
+      "key": "siinqeebank",
+      "displayName": "Siinqee Bank",
+      "shortName": "Siinqee",
+      "type": "bank",
+      "addresses": [
+        "SiinqeeBank",
+        "Siinqee Bank",
+        "Siinqee"
+      ],
+      "bodyHints": [
+        "Siinqee Bank"
+      ],
+      "verifier": "siinqee",
+      "patterns": []
+    },
+    {
+      "key": "siketbank",
+      "displayName": "Siket Bank",
+      "shortName": "Siket",
+      "type": "bank",
+      "addresses": [
+        "SiketBank",
+        "Siket Bank",
+        "Siket"
+      ],
+      "bodyHints": [
+        "Siket Bank"
+      ],
+      "verifier": null,
+      "patterns": []
+    },
+    {
+      "key": "tsedeybank",
+      "displayName": "Tsedey Bank",
+      "shortName": "Tsedey",
+      "type": "bank",
+      "addresses": [
+        "TsedeyBank",
+        "Tsedey Bank",
+        "Tsedey"
+      ],
+      "bodyHints": [
+        "Tsedey Bank"
+      ],
+      "verifier": null,
+      "patterns": []
+    },
+    {
+      "key": "tsehaybank",
+      "displayName": "Tsehay Bank",
+      "shortName": "Tsehay",
+      "type": "bank",
+      "addresses": [
+        "TsehayBank",
+        "Tsehay Bank",
+        "Tsehay"
+      ],
+      "bodyHints": [
+        "Tsehay Bank"
+      ],
+      "verifier": null,
+      "patterns": []
+    }
+  ]
+}

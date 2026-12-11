@@ -1,0 +1,373 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Gebi</string>
+
+    <!-- Common -->
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+    <string name="save">Save</string>
+    <string name="saved">Saved</string>
+    <string name="delete">Delete</string>
+    <string name="retry">Retry</string>
+    <string name="close">Close</string>
+    <string name="back">Back</string>
+    <string name="next">Next</string>
+    <string name="skip">Skip</string>
+    <string name="done">Done</string>
+    <string name="edit">Edit</string>
+    <string name="add">Add</string>
+    <string name="remove">Remove</string>
+    <string name="search">Search</string>
+    <string name="loading">Loading…</string>
+    <string name="error_generic">Something went wrong</string>
+    <string name="confirm">Confirm</string>
+    <string name="open_settings">Open settings</string>
+    <string name="copied">Copied</string>
+    <string name="none">None</string>
+    <string name="refresh">Refresh</string>
+
+    <!-- Auth -->
+    <string name="auth_welcome">Know the moment you\'re paid</string>
+    <string name="auth_subtitle">Bank and wallet payment alerts for your whole team</string>
+    <string name="login">Log in</string>
+    <string name="register">Create account</string>
+    <string name="identifier_label">Phone, email or username</string>
+    <string name="password_label">Password</string>
+    <string name="full_name">Full name</string>
+    <string name="phone_label">Phone number</string>
+    <string name="email_optional">Email (optional)</string>
+    <string name="username_optional">Username (optional)</string>
+    <string name="have_account">Already have an account? Log in</string>
+    <string name="no_account">New here? Create an account</string>
+    <string name="server_label">Server</string>
+    <string name="password_rule">At least 8 characters</string>
+    <string name="show_password">Show password</string>
+
+    <!-- Onboarding -->
+    <string name="onb_title_role">How will you use Gebi on this phone?</string>
+    <string name="onb_role_capture">This phone receives my bank SMS</string>
+    <string name="onb_role_capture_desc">Captures payment SMS and shares them with your staff instantly.</string>
+    <string name="onb_role_receive">I receive payment alerts</string>
+    <string name="onb_role_receive_desc">Get notified the moment a customer pays the shop.</string>
+    <string name="onb_choose_shop">Which shop do these SMS belong to?</string>
+    <string name="onb_create_shop">Create a shop</string>
+    <string name="onb_no_shops">You don\'t own or manage a shop yet. Create one to start capturing.</string>
+    <string name="onb_perm_sms_title">Allow SMS access</string>
+    <string name="onb_perm_sms_desc">Gebi reads only messages from banks and wallets. Personal messages are ignored and never uploaded.</string>
+    <string name="onb_restricted_title">Android blocked the permission?</string>
+    <string name="onb_restricted_desc">On Android 13 and newer, apps installed outside the Play Store need one extra step: Settings → Apps → Gebi → ⋮ (top right) → Allow restricted settings. Then come back and tap Grant again.</string>
+    <string name="onb_restricted_15">On Android 15 the option only appears after you tried to grant the permission once — tap Grant first, then open the app settings.</string>
+    <string name="grant">Grant</string>
+    <string name="granted">Granted</string>
+    <string name="onb_perm_send_title">Allow sending SMS</string>
+    <string name="onb_perm_send_desc">Lets this phone text your staff when the internet is down (uses your SIM\'s SMS plan).</string>
+    <string name="onb_perm_phone_title">Allow SIM information</string>
+    <string name="onb_perm_phone_desc">Needed to choose which SIM receives bank SMS on dual-SIM phones.</string>
+    <string name="onb_notif_title">Allow notifications</string>
+    <string name="onb_notif_desc">So you see payments instantly, even when the phone is locked.</string>
+    <string name="onb_battery_title">Keep Gebi running</string>
+    <string name="onb_battery_desc">Find Gebi in the list and choose \"Don\'t optimize\" / \"Unrestricted\" so payment SMS are never missed.</string>
+    <string name="onb_battery_button">Open battery settings</string>
+    <string name="onb_oem_title">Extra steps for %1$s</string>
+    <string name="onb_oem_open">Open auto-start settings</string>
+    <string name="onb_recents_tip">Tip: open Recent apps and lock Gebi so phone cleaners don\'t close it.</string>
+    <string name="onb_sim_title">Which SIM receives bank SMS?</string>
+    <string name="onb_done_title">You\'re all set</string>
+    <string name="onb_done_desc">Payments will appear here the moment they arrive.</string>
+    <string name="onb_finish">Start using Gebi</string>
+    <string name="all_sims">All SIMs</string>
+    <string name="step_of">Step %1$d of %2$d</string>
+
+    <!-- Navigation -->
+    <string name="tab_feed">Payments</string>
+    <string name="tab_waiting">Waiting</string>
+    <string name="tab_verify">Verify</string>
+    <string name="tab_shops">Shops</string>
+    <string name="tab_settings">Settings</string>
+
+    <!-- Feed -->
+    <string name="feed_empty_title">No payments yet</string>
+    <string name="feed_empty_desc">New payments appear here instantly.</string>
+    <string name="filter_all">All</string>
+    <string name="filter_in">Money in</string>
+    <string name="filter_out">Money out</string>
+    <string name="today_in">Today in</string>
+    <string name="today_out">Today out</string>
+    <string name="conn_live">Live</string>
+    <string name="conn_connecting">Connecting…</string>
+    <string name="conn_offline">Offline</string>
+    <string name="spoof_warning">Possible fake SMS — sent from a personal number, not the bank. Check your bank app before handing over goods.</string>
+    <string name="pending_upload">Not uploaded yet</string>
+    <string name="upload_failed">Upload failed</string>
+    <string name="all_shops">All shops</string>
+    <string name="invitations_banner">You have %1$d shop invitation(s)</string>
+
+    <!-- Verification / flags -->
+    <string name="v_VERIFIED">Verified</string>
+    <string name="v_PENDING">Checking…</string>
+    <string name="v_MISMATCH">Mismatch</string>
+    <string name="v_NOT_FOUND">Not found</string>
+    <string name="v_UNREACHABLE">Bank unreachable</string>
+    <string name="v_UNSUPPORTED">Not verifiable</string>
+    <string name="v_SKIPPED">Not checked</string>
+    <string name="v_ERROR">Check failed</string>
+    <string name="flag_SPOOF_SUSPECT">Fake SMS?</string>
+    <string name="flag_UNKNOWN_FORMAT">Unknown format</string>
+    <string name="flag_LATE_CAPTURE">Late</string>
+    <string name="flag_DUPLICATE_REFERENCE">Reused reference</string>
+    <string name="flag_AMOUNT_MISMATCH">Amount mismatch</string>
+    <string name="flag_ACCOUNT_MISMATCH">Wrong account</string>
+
+    <!-- Detail -->
+    <string name="detail_title">Payment</string>
+    <string name="d_from">From</string>
+    <string name="d_to">To</string>
+    <string name="d_account">Account</string>
+    <string name="d_reference">Reference</string>
+    <string name="d_reason">Reason</string>
+    <string name="d_balance">Balance</string>
+    <string name="d_fee">Fee</string>
+    <string name="d_time">Time</string>
+    <string name="d_provider">Bank / wallet</string>
+    <string name="d_shop">Shop</string>
+    <string name="d_captured_by">Captured by</string>
+    <string name="d_hidden">Hidden by your share rule</string>
+    <string name="d_checks">Verification checks</string>
+    <string name="d_deliveries">Deliveries</string>
+    <string name="d_reverify">Verify again</string>
+    <string name="d_open_receipt">Open receipt</string>
+    <string name="d_raw_sms">Original SMS</string>
+    <string name="d_payer">Payer</string>
+    <string name="d_receiver">Receiver</string>
+    <string name="d_verified_amount">Verified amount</string>
+    <string name="d_upload_state">Upload</string>
+    <string name="d_sms_fallback">SMS sent by this phone</string>
+
+    <!-- Verify -->
+    <string name="verify_title">Verify a receipt</string>
+    <string name="verify_desc">Check a payment directly with the bank before handing over goods.</string>
+    <string name="verify_provider">Bank / wallet</string>
+    <string name="verify_auto">Detect automatically</string>
+    <string name="verify_input">Reference or receipt link</string>
+    <string name="verify_account">Last digits of the receiving account</string>
+    <string name="verify_phone">Payer phone number</string>
+    <string name="verify_expected">Expected amount (optional)</string>
+    <string name="verify_scan">Scan QR</string>
+    <string name="verify_button">Verify</string>
+    <string name="verify_result_ok">Payment verified</string>
+    <string name="verify_result_bad">Not verified</string>
+    <string name="scan_prompt">Point the camera at the receipt QR code</string>
+    <string name="provider_geo">May not work outside Ethiopia</string>
+    <string name="provider_beta">Beta</string>
+    <string name="provider_disabled">Unavailable</string>
+
+    <!-- Expected payments -->
+    <string name="expected_title">Waiting for payment</string>
+    <string name="expected_amount">Amount (ETB)</string>
+    <string name="expected_note">Note (optional)</string>
+    <string name="expected_tolerance">Allowed difference (ETB)</string>
+    <string name="expected_minutes">Wait up to (minutes)</string>
+    <string name="expected_start">Start waiting</string>
+    <string name="expected_waiting_for">Waiting for %1$s ETB</string>
+    <string name="expected_paid">PAID</string>
+    <string name="expected_paid_by">Paid by %1$s</string>
+    <string name="expected_expires">Expires %1$s</string>
+    <string name="expected_cancel">Stop waiting</string>
+    <string name="expected_open">Open requests</string>
+    <string name="expected_none">No open requests</string>
+    <string name="expected_need_shop">Join or create a shop first</string>
+    <string name="expected_new_sale">New sale</string>
+
+    <!-- Shops -->
+    <string name="shops_title">Shops</string>
+    <string name="shop_create">New shop</string>
+    <string name="shop_name">Shop name</string>
+    <string name="shop_description">Description (optional)</string>
+    <string name="invitations">Invitations</string>
+    <string name="invitation_from">Invited to %1$s as %2$s</string>
+    <string name="accept">Accept</string>
+    <string name="decline">Decline</string>
+    <string name="members">Members</string>
+    <string name="accounts">Accounts</string>
+    <string name="shop_settings">Settings</string>
+    <string name="invite_member">Add member</string>
+    <string name="search_users_hint">Phone, email or username (3+ letters)</string>
+    <string name="role">Role</string>
+    <string name="role_OWNER">Owner</string>
+    <string name="role_MANAGER">Manager</string>
+    <string name="role_CASHIER">Cashier</string>
+    <string name="role_VIEWER">Viewer</string>
+    <string name="status_INVITED">Invited</string>
+    <string name="member_rule">What they receive</string>
+    <string name="remove_member">Remove from shop</string>
+    <string name="remove_member_confirm">Remove %1$s from this shop?</string>
+    <string name="leave_shop">Leave shop</string>
+    <string name="delete_shop">Delete shop</string>
+    <string name="delete_shop_confirm">Delete this shop? Payments and members will be removed.</string>
+    <string name="account_add">Add account</string>
+    <string name="account_label">Label</string>
+    <string name="account_suffix">Last 4 digits</string>
+    <string name="account_holder">Account holder name</string>
+    <string name="account_active">Monitored</string>
+    <string name="no_accounts">No accounts yet. Add the bank accounts and wallets customers pay into.</string>
+    <string name="shop_details">Details</string>
+    <string name="you">You</string>
+
+    <!-- Share rule editor -->
+    <string name="rule_enabled">Send alerts to this member</string>
+    <string name="rule_directions">Directions</string>
+    <string name="rule_min">Minimum amount</string>
+    <string name="rule_max">Maximum amount</string>
+    <string name="rule_providers">Banks / wallets (none selected = all)</string>
+    <string name="rule_accounts">Accounts (none selected = all)</string>
+    <string name="rule_fields">Show in alerts</string>
+    <string name="field_balance">Balance</string>
+    <string name="field_counterparty">Payer / payee name</string>
+    <string name="field_reason">Reason</string>
+    <string name="field_reference">Reference</string>
+    <string name="field_account">Account number</string>
+    <string name="field_fee">Fee</string>
+    <string name="rule_channels">Channels</string>
+    <string name="ch_realtime">In-app (live)</string>
+    <string name="ch_push">Push notification</string>
+    <string name="ch_sms">SMS</string>
+    <string name="ch_email">Email</string>
+    <string name="rule_sms_phone">SMS number (default: their phone)</string>
+    <string name="rule_email">Email (default: their email)</string>
+    <string name="rule_quiet">Quiet hours (no SMS or email)</string>
+    <string name="quiet_start">From (HH:mm)</string>
+    <string name="quiet_end">To (HH:mm)</string>
+    <string name="invalid_amount">Invalid amount</string>
+    <string name="invalid_time">Use HH:mm</string>
+    <string name="min_gt_max">Minimum is larger than maximum</string>
+
+    <!-- Shop settings -->
+    <string name="ss_general">General</string>
+    <string name="ss_timezone">Time zone</string>
+    <string name="ss_currency">Currency</string>
+    <string name="ss_escalation">Escalation</string>
+    <string name="ss_sms_after">SMS if not delivered after (seconds)</string>
+    <string name="ss_email_after">Email if not seen after (seconds)</string>
+    <string name="ss_sms_offline">SMS immediately when the member is offline</string>
+    <string name="ss_fallback">SMS fallback</string>
+    <string name="ss_fallback_mode">How SMS are sent</string>
+    <string name="mode_OFF">Off</string>
+    <string name="mode_DEVICE">From the capture phone</string>
+    <string name="mode_GATEWAY">From the SMS gateway</string>
+    <string name="mode_DEVICE_THEN_GATEWAY">Capture phone, then gateway</string>
+    <string name="ss_max_per_day">Max SMS per day</string>
+    <string name="ss_template">SMS template</string>
+    <string name="ss_template_help">Placeholders: {dirSign} {direction} {amount} {currency} {bank} {fromTo} {counterparty} {reference} {reason} {balance} {balanceText} {fee} {time} {verification} {status} {shop}</string>
+    <string name="ss_preview">Preview</string>
+    <string name="ss_verification">Verification</string>
+    <string name="ss_auto_verify">Verify payments automatically</string>
+    <string name="ss_require_verify">Notify only after verification</string>
+    <string name="ss_tolerance">Amount tolerance</string>
+    <string name="ss_capture">Capture</string>
+    <string name="ss_silent">Alert if capture phone is silent for (minutes)</string>
+    <string name="ss_store_raw">Store the original SMS text on the server</string>
+    <string name="ss_late">Flag as late after (minutes)</string>
+    <string name="ss_fraud">Fraud protection</string>
+    <string name="ss_reject_numeric">Flag bank SMS from personal numbers</string>
+    <string name="ss_dup_ref">Flag reused references</string>
+
+    <!-- Devices -->
+    <string name="devices_title">Devices and capture health</string>
+    <string name="dev_this">This phone</string>
+    <string name="dev_last_seen">Last seen %1$s</string>
+    <string name="dev_sms_perm">SMS permission</string>
+    <string name="dev_notif_perm">Notifications</string>
+    <string name="dev_battery">Battery optimization off</string>
+    <string name="dev_pending">Waiting to upload</string>
+    <string name="dev_failed">Failed uploads</string>
+    <string name="dev_last_sms">Last bank SMS</string>
+    <string name="dev_sims">SIMs</string>
+    <string name="dev_remove">Remove device</string>
+    <string name="dev_capture_for">Captures for %1$s</string>
+    <string name="dev_retry_uploads">Retry failed uploads</string>
+    <string name="dev_reconcile_now">Check inbox now</string>
+    <string name="dev_none">No devices</string>
+    <string name="dev_shop_devices">Capture phones of this shop</string>
+    <string name="dev_my_devices">My devices</string>
+    <string name="dev_push">Push</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="s_account">Account</string>
+    <string name="s_logout">Log out</string>
+    <string name="s_server">Server URL</string>
+    <string name="s_server_test">Test connection</string>
+    <string name="s_server_ok">Server reachable</string>
+    <string name="s_capture">Capture</string>
+    <string name="s_capture_enabled">Capture bank SMS on this phone</string>
+    <string name="s_capture_shop">Capture for shop</string>
+    <string name="s_capture_sim">SIMs to capture</string>
+    <string name="s_send_sim">SIM for sending SMS</string>
+    <string name="sim_default">System default</string>
+    <string name="s_fallback_window">Send SMS from this phone if still offline after (seconds)</string>
+    <string name="s_gateway">Let the server send SMS through this phone</string>
+    <string name="s_unknown_sender">Also parse unknown senders</string>
+    <string name="s_share_unknown">Help improve bank formats (anonymous)</string>
+    <string name="s_notifications">Notifications</string>
+    <string name="s_notif_enabled">Payment notifications</string>
+    <string name="s_notif_credit">Money in</string>
+    <string name="s_notif_debit">Money out</string>
+    <string name="s_notif_balance">Show balance in my alerts</string>
+    <string name="s_display">Display</string>
+    <string name="s_ethiopian">Ethiopian calendar dates</string>
+    <string name="s_theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="s_language">Language</string>
+    <string name="lang_system">System</string>
+    <string name="lang_en" translatable="false">English</string>
+    <string name="lang_am" translatable="false">አማርኛ</string>
+    <string name="s_security">Security</string>
+    <string name="s_app_lock">App lock (PIN)</string>
+    <string name="s_biometric">Unlock with fingerprint</string>
+    <string name="s_rules">Bank formats</string>
+    <string name="s_rules_version">Rules version %1$d</string>
+    <string name="s_rules_sync">Update now</string>
+    <string name="s_reset_key">Reset trusted signing key</string>
+    <string name="s_update">App update</string>
+    <string name="s_check_update">Check for updates</string>
+    <string name="s_update_available">Version %1$s available</string>
+    <string name="s_up_to_date">You have the latest version</string>
+    <string name="s_download_install">Download and install</string>
+    <string name="s_install_permission">Allow Gebi to install updates</string>
+    <string name="s_version">Version %1$s</string>
+    <string name="s_rerun_onboarding">Run setup again</string>
+    <string name="s_devices">Devices and capture health</string>
+    <string name="s_mandatory_update">This version is no longer supported. Please update.</string>
+
+    <!-- Lock -->
+    <string name="lock_title">Enter PIN</string>
+    <string name="lock_wrong">Wrong PIN</string>
+    <string name="lock_use_biometric">Use fingerprint</string>
+    <string name="pin_new">New PIN (4–8 digits)</string>
+    <string name="pin_confirm">Confirm PIN</string>
+    <string name="pin_mismatch">PINs don\'t match</string>
+    <string name="biometric_title">Unlock Gebi</string>
+
+    <!-- Notifications -->
+    <string name="channel_credit">Money in</string>
+    <string name="channel_credit_desc">Instant alerts for incoming payments</string>
+    <string name="channel_debit">Money out</string>
+    <string name="channel_debit_desc">Alerts for outgoing payments</string>
+    <string name="channel_alerts">Security and capture alerts</string>
+    <string name="channel_alerts_desc">Fake SMS warnings and capture-phone problems</string>
+    <string name="channel_invites">Invitations</string>
+    <string name="channel_status">Background processing</string>
+    <string name="channel_updates">App updates</string>
+    <string name="notif_spoof_title">⚠ Possible fake payment SMS</string>
+    <string name="notif_spoof_text">From %1$s claiming %2$s ETB. Check your bank app before handing over goods.</string>
+    <string name="notif_paid_title">PAID ✓</string>
+    <string name="notif_invite_title">Shop invitation</string>
+    <string name="notif_invite_text">You were invited to %1$s</string>
+    <string name="notif_capture_silent">Capture phone is silent</string>
+    <string name="notif_permission_lost">Capture phone lost SMS permission</string>
+    <string name="notif_update_title">Gebi update available</string>
+    <string name="notif_update_text">Version %1$s is ready to install</string>
+    <string name="worker_processing">Processing payment SMS…</string>
+</resources>

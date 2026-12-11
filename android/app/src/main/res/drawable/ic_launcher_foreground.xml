@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Receipt card -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M34,28h40c2.2,0 4,1.8 4,4v44l-6,-4 -6,4 -6,-4 -6,4 -6,-4 -6,4 -6,-4 -6,4V32c0,-2.2 1.8,-4 4,-4z" />
+    <!-- Check mark -->
+    <path android:fillColor="#0E6B47"
+        android:pathData="M42,52l4.2,-4.2 5.8,5.8 12.8,-12.8 4.2,4.2 -17,17z" />
+</vector>

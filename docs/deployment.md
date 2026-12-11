@@ -1,0 +1,174 @@
+# Deployment (single Ubuntu server)
+
+Target: Ubuntu 24.04 LTS, 2 vCPU / 4 GB RAM / 40 GB SSD is plenty for hundreds of shops.
+Everything runs in Docker; the only host software is Docker, a GitHub Actions runner and cron.
+
+## 0. Try it first: LAN test install (no GitHub, no domain)
+
+Builds the images on the server from a copy of this repo and serves everything over plain HTTP on port 80.
+Phones use the **debug** APK (only debug builds allow HTTP) and must be on the same Wi-Fi.
+
+```bash
+# on the Ubuntu server, with the repo copied to ~/Gebi
+curl -fsSL https://get.docker.com | sh && sudo usermod -aG docker $USER   # then log out and in
+cd ~/Gebi && bash infra/scripts/local-test.sh 0911234567                  # your number becomes admin
+```
+
+It writes `infra/.env` (fresh secrets, `GEBI_DOMAIN=:80`, `GEBI_PUBLIC_URL=http://<server ip>`,
+`SMS_PROVIDER=LOG` so gateway SMS are only logged), builds `gebi-api:local` and `gebi-web:local`, starts
+the stack and prints the address. Re-run it after code changes. It refuses to touch an `.env` it did not create.
+
+Then install `android/app/build/outputs/apk/debug/app-debug.apk` (`./gradlew assembleDebug`), enter
+`http://<server ip>` on the login screen and follow §5. To test from mobile data instead, put the server
+behind a domain or tunnel (§1) and use the normal HTTPS setup below.
+
+## 1. Reachability: the phones must reach the server from mobile data
+
+Capture phones upload over mobile data, so the server must be reachable from the internet with valid TLS.
+Pick one:
+
+| Option | When | Notes |
+|---|---|---|
+| Public domain + port forward 80/443 | Static/public IP at the shop or office | Caddy gets Let's Encrypt certificates automatically |
+| Cloudflare Tunnel | No public IP / CGNAT (common on Ethio Telecom fixed lines) | Run `cloudflared` pointing to `http://caddy:80`; set `CADDY_TLS=tls internal` or serve HTTP inside |
+| Tailscale Funnel | Small installs, quick start | Public HTTPS URL on `*.ts.net` |
+| LAN test (`scripts/local-test.sh`, §0) | Trying it out | Plain HTTP, **debug APK only**, phones on the same Wi-Fi. (`tls internal` does not work for the app: Android apps ignore user-installed CAs) |
+
+**Keep the server in Ethiopia.** telebirr and M-Pesa receipt pages only answer Ethiopian IPs, and
+Proclamation 1321/2024 (personal data protection) favours local storage of customer payment data. A server
+abroad needs `VERIFICATION_HTTP_PROXY` (an Ethiopian egress proxy) for those two verifiers.
+
+## 2. Prepare the server
+
+```bash
+# Docker Engine + compose plugin (official repo)
+curl -fsSL https://get.docker.com | sh
+sudo usermod -aG docker $USER            # re-login afterwards
+
+sudo ufw allow OpenSSH && sudo ufw allow 80,443/tcp && sudo ufw allow 443/udp && sudo ufw enable
+
+sudo mkdir -p /opt/gebi /srv/gebi/downloads && sudo chown -R $USER /opt/gebi /srv/gebi
+git clone https://github.com/<you>/gebi.git /opt/gebi/src && cp -r /opt/gebi/src/infra /opt/gebi/
+cd /opt/gebi/infra
+cp .env.example .env && ./scripts/gen-secrets.sh >> .env && nano .env   # remove the empty duplicates
+chmod 600 .env
+```
+
+Set at least: `GEBI_DOMAIN`, `ADMIN_BOOTSTRAP_PHONE`, `GEBI_API_IMAGE` / `GEBI_WEB_IMAGE`
+(`ghcr.io/<owner>/gebi-api`, lowercase), and the generated secrets.
+
+Recommended: a fixed rule-signing key, so the Android app can pin it at build time:
+
+```bash
+echo "RULES_SIGNING_KEY=$(openssl genpkey -algorithm ed25519 -outform DER | base64 -w0)" >> .env
+```
+
+## 3. First start
+
+```bash
+cd /opt/gebi/infra
+docker login ghcr.io             # only if the GHCR packages are private
+./scripts/deploy.sh 1.0.0        # pull, migrate, start, wait for health
+```
+
+Open `https://$GEBI_DOMAIN`, register with the `ADMIN_BOOTSTRAP_PHONE` number; that account becomes
+the administrator. Then in **Admin → System config** set the SMS gateway (AfroMessage/GeezSMS), SMTP, push.
+
+Get the values the Android build pins:
+
+```bash
+curl -s https://$GEBI_DOMAIN/api/v1/rules/public-key    # → keyId, publicKey
+```
+
+## 4. CI/CD with a self-hosted runner
+
+```
+push / PR ──▶ CI (GitHub-hosted): backend typecheck + rule fixtures + tests + build, migration drift check,
+              web lint/typecheck/tests/build, Android unit tests (Kotlin fixtures) + debug build, image builds
+tag vX.Y.Z ─▶ Release: images → GHCR · signed APK → GitHub release ·
+              deploy job on the self-hosted runner → backup → migrate → restart → health check → rollback on failure
+              → APK copied to /downloads and announced to phones (in-app update prompt)
+```
+
+Runner setup (on the server, as a dedicated user that is in the `docker` group):
+
+1. GitHub → repo → Settings → Actions → Runners → *New self-hosted runner* → Linux; follow the commands
+   in `/opt/gebi/runner`; add the label **`gebi`**; install as a service (`sudo ./svc.sh install && sudo ./svc.sh start`).
+2. The runner only executes the `deploy` job of `release.yml` (tags) and manual dispatches. **Never let
+   pull requests from forks run on it**: the docker group is root-equivalent. Keep the repository private,
+   or set *Require approval for all outside collaborators*.
+3. Create the `production` environment (Settings → Environments) with required reviewers if you want a
+   manual gate, and add:
+
+| Kind | Name | Value |
+|---|---|---|
+| secret | `GEBI_KEYSTORE_BASE64` | `base64 -w0 release.jks` |
+| secret | `GEBI_KEYSTORE_PASSWORD`, `GEBI_KEY_ALIAS`, `GEBI_KEY_PASSWORD` | keystore credentials |
+| secret | `RELEASE_PUBLISH_TOKEN` | same value as in the server `.env` |
+| variable | `GEBI_SERVER_URL` | `https://gebi.example.com` (baked into the APK as the default server) |
+| variable | `GEBI_RULES_PUBLIC_KEY`, `GEBI_RULES_KEY_ID` | from `/rules/public-key` |
+| variable | `GEBI_HOME`, `GEBI_DOWNLOADS_DIR` | optional; default `/opt/gebi`, `/srv/gebi/downloads` |
+| variable | `FIREBASE_APP_ID`, `FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID`, `FIREBASE_SENDER_ID` | optional; enables FCM push in the APK (pair with `firebase.json` on the server) |
+
+Create the keystore once and **back it up**: a lost key means users must uninstall to update.
+
+```bash
+keytool -genkeypair -v -keystore release.jks -alias gebi -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Release: `git tag v1.1.0 && git push origin v1.1.0`. Redeploy an existing version: *Actions → Release →
+Run workflow → version*.
+
+## 5. Android installation (sideloaded)
+
+The app needs `RECEIVE_SMS`/`READ_SMS`/`SEND_SMS`, which Google Play only grants to default SMS apps, so
+Gebi is distributed as a signed APK from `https://$GEBI_DOMAIN/downloads/` and updates itself.
+
+On each capture phone:
+
+1. Install the APK and allow "install unknown apps" for the browser.
+2. **Android 13+ restricted settings:** sideloaded apps can't get SMS permission at first. Settings → Apps →
+   Gebi → ⋮ → *Allow restricted settings*, then grant SMS and notifications. The in-app onboarding walks
+   through this.
+3. Disable battery optimization for Gebi, and on Tecno/Infinix/itel/Xiaomi/Samsung also enable autostart
+   and "no restrictions" (the onboarding wizard opens the right screens). Otherwise the OS kills the app and
+   payments are missed; the server alerts managers when a capture phone stops checking in (`device.alert`).
+4. Log in, choose **This phone captures payments for → shop**.
+
+Staff phones only need notifications (no SMS permission), or they can use the web PWA.
+
+## 6. Backups and restore
+
+```bash
+crontab -e
+30 2 * * * /opt/gebi/infra/scripts/backup.sh nightly >> /var/log/gebi-backup.log 2>&1
+```
+
+Backups land in `/opt/gebi/infra/backups` (14 days kept). **Copy them off the machine** (rclone to
+cloud storage or rsync to another box). Every deploy also takes a `pre-<version>` backup.
+Restore: `./scripts/restore.sh backups/<file>.dump` (stops api/worker, restores, starts them).
+
+Also back up: `infra/.env` (without `DATA_ENCRYPTION_KEY` stored secrets can't be decrypted), the APK
+keystore, `infra/secrets/`.
+
+## 7. Monitoring
+
+```bash
+docker compose --profile observability up -d
+```
+
+Grafana at `https://$GEBI_DOMAIN/grafana/` (LAN only by default). Prometheus scrapes `api:3000/metrics` and
+`worker:9464/metrics`; Alloy ships all container logs to Loki. Alerts (in `infra/observability/alerts.yml`):
+API or worker down, 5xx rate, bank endpoint unreachable for 30 min, SMS fallback failing.
+
+Useful metrics: `gebi_ingest_total`, `gebi_verification_total{provider,status}`,
+`gebi_verification_duration_seconds`, `gebi_delivery_total{channel,status}`, `gebi_http_request_duration_seconds`.
+
+## 8. Upgrades and rollback
+
+`deploy.sh` takes a backup, runs `prisma migrate deploy`, restarts and waits for `/health/ready`. If the
+API is not healthy within 150 s it starts the previous version's containers again. **Migrations are not
+rolled back**, so keep them additive (add columns and tables; drop in a later release).
+
+Updating the parser without an app release: Admin → Rules → publish a new bundle (fixtures must pass);
+phones fetch it on their next heartbeat and verify the signature.

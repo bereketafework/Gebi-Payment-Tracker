@@ -1,0 +1,32 @@
+groups:
+  - name: gebi
+    rules:
+      - alert: GebiApiDown
+        expr: up{job="gebi-api"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: "Gebi API is not responding to scrapes" }
+
+      - alert: GebiWorkerDown
+        expr: up{job="gebi-worker"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: "Gebi worker is down: no fan-out, verification or SMS escalation" }
+
+      - alert: GebiHighErrorRate
+        expr: sum(rate(gebi_http_request_duration_seconds_count{status=~"5.."}[5m])) / clamp_min(sum(rate(gebi_http_request_duration_seconds_count[5m])), 1) > 0.05
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "More than 5% of API requests fail with 5xx" }
+
+      - alert: GebiBankUnreachable
+        expr: sum by (provider) (rate(gebi_verification_total{status="UNREACHABLE"}[30m])) > 0 and sum by (provider) (rate(gebi_verification_total{status="VERIFIED"}[30m])) == 0
+        for: 30m
+        labels: { severity: warning }
+        annotations: { summary: "{{ $labels.provider }} receipt endpoint unreachable for 30 min (host moved? TLS changed?)" }
+
+      - alert: GebiSmsFailures
+        expr: sum(rate(gebi_delivery_total{channel="SMS",status="FAILED"}[30m])) > 0.01
+        for: 15m
+        labels: { severity: warning }
+        annotations: { summary: "SMS fallback deliveries are failing (gateway credit? device SIM?)" }

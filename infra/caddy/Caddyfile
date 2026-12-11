@@ -1,0 +1,61 @@
+# Gebi edge: automatic HTTPS, API + websocket proxy, PWA, APK downloads.
+# Public domain → Let's Encrypt automatically. LAN test → GEBI_DOMAIN=:80 serves plain HTTP
+# (scripts/local-test.sh; debug APK only). `tls internal` suits browsers but not the app (no user CAs).
+{
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+{$GEBI_DOMAIN} {
+	{$CADDY_TLS}
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	# REST API and Socket.IO (websocket upgrade is automatic).
+	@backend path /api/* /socket.io/*
+	handle @backend {
+		reverse_proxy api:3000 {
+			health_uri /health/ready
+			health_interval 15s
+			lb_try_duration 10s
+		}
+	}
+
+	# Self-hosted APK releases (written by the deploy job; devices verify sha256 + signature).
+	handle /downloads/* {
+		root * /srv
+		header Cache-Control "public, max-age=300"
+		file_server
+	}
+
+	# Grafana: LAN only by default.
+	@grafana {
+		path /grafana /grafana/*
+		remote_ip private_ranges
+	}
+	handle @grafana {
+		reverse_proxy grafana:3000
+	}
+
+	# /metrics and /health/* are internal: never routed publicly.
+	@internal path /metrics /metrics/* /health /health/*
+	handle @internal {
+		respond 404
+	}
+
+	handle {
+		reverse_proxy web:8080
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

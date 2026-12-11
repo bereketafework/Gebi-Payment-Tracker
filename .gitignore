@@ -1,0 +1,30 @@
+# Dependencies & build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+*.log
+
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+infra/secrets/*
+!infra/secrets/README.md
+*.jks
+*.keystore
+*.pem
+google-services.json
+firebase*.json
+
+# Server state
+infra/backups/
+infra/downloads/
+infra/.deployed-version
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

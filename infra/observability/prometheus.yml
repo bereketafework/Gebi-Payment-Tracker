@@ -1,0 +1,15 @@
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+scrape_configs:
+  - job_name: gebi-api
+    metrics_path: /metrics
+    static_configs: [{ targets: ["api:3000"] }]
+  - job_name: gebi-worker
+    metrics_path: /metrics
+    static_configs: [{ targets: ["worker:9464"] }]
+  - job_name: prometheus
+    static_configs: [{ targets: ["localhost:9090"] }]
+
+rule_files: ["/etc/prometheus/alerts.yml"]

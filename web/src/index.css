@@ -1,0 +1,129 @@
+@import 'tailwindcss';
+
+/* Class-based dark mode (html.dark), driven by the theme preference in stores/prefs.ts. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: 'Inter', 'Noto Sans Ethiopic', 'Nyala', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+}
+
+/*
+ * Chart + status tokens (dataviz reference palette, validated for light and dark separately).
+ * Series: slot 1 blue, slot 2 orange; a table view accompanies every chart (orange is a contrast WARN in light).
+ * Status colors are reserved for state and always ship with an icon + label.
+ */
+:root {
+  color-scheme: light;
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --chart-surface: #ffffff;
+  --hover-wash: rgb(0 0 0 / 0.04);
+  --tooltip-bg: #ffffff;
+  --border: #e2e8f0;
+
+  --status-good: #0aac23;
+  --status-warning: #fbb315;
+  --status-serious: #f18a59;
+  --status-critical: #dc3c3d;
+  --status-neutral: #64748b;
+  --status-muted: #cbd5e1;
+}
+
+.dark {
+  color-scheme: dark;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --grid: #303030;
+  --axis: #474747;
+  --text-primary: #efefef;
+  --text-secondary: #9c9c9c;
+  --chart-surface: #191919;
+  --hover-wash: rgb(255 255 255 / 0.06);
+  --tooltip-bg: #1e293b;
+  --border: #334155;
+
+  --status-good: #0aac23;
+  --status-warning: #fbb315;
+  --status-serious: #f18a59;
+  --status-critical: #dc3c3d;
+  --status-neutral: #94a3b8;
+  --status-muted: #475569;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  @apply bg-slate-50 font-sans text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
+}
+
+/* Amounts line up in tables and live feeds. */
+.tabular-nums,
+.viz-root {
+  font-variant-numeric: tabular-nums;
+}
+
+.viz-root {
+  color: var(--text-primary);
+}
+
+/* Visible keyboard focus everywhere (buttons set their own outline color). */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid #0d9488;
+  outline-offset: 2px;
+}
+
+/* A newly arrived payment row flashes once. */
+@keyframes gebi-flash {
+  0% {
+    background-color: rgb(20 184 166 / 0.28);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+/* Cashier mode "PAID" check mark. */
+@keyframes gebi-pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+dialog::backdrop {
+  background: rgb(2 6 23 / 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Windows high-contrast: keep chart marks and badges visible. */
+@media (forced-colors: active) {
+  .viz-root path,
+  .viz-root rect {
+    forced-color-adjust: none;
+  }
+}
