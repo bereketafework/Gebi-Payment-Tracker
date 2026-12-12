@@ -35,6 +35,10 @@ data class AppPrefs(
     val selectedShopId: String? = null,
     /** Subscription ids whose SMS are captured; empty = all SIMs. */
     val captureSubIds: Set<Int> = emptySet(),
+    /** Send every bank's transactions to the shop (also banks added by later rule bundles). See UploadPolicy. */
+    val uploadAllProviders: Boolean = true,
+    /** When [uploadAllProviders] is off: the provider keys that are sent; all others stay on this phone. */
+    val uploadProviderKeys: Set<String> = emptySet(),
     /** Subscription id used for sending fallback/gateway SMS; -1 = system default. */
     val sendSubId: Int = -1,
     val notificationsEnabled: Boolean = true,
@@ -72,6 +76,8 @@ class SettingsStore @Inject constructor(@ApplicationContext private val context:
         val captureShopId = stringPreferencesKey("capture_shop_id")
         val selectedShopId = stringPreferencesKey("selected_shop_id")
         val captureSubIds = stringSetPreferencesKey("capture_sub_ids")
+        val uploadAll = booleanPreferencesKey("upload_all_providers")
+        val uploadProviderKeys = stringSetPreferencesKey("upload_provider_keys")
         val sendSubId = intPreferencesKey("send_sub_id")
         val notificationsEnabled = booleanPreferencesKey("notifications_enabled")
         val notifyCredit = booleanPreferencesKey("notify_credit")
@@ -106,6 +112,8 @@ class SettingsStore @Inject constructor(@ApplicationContext private val context:
             captureShopId = p[K.captureShopId],
             selectedShopId = p[K.selectedShopId],
             captureSubIds = p[K.captureSubIds].orEmpty().mapNotNull { it.toIntOrNull() }.toSet(),
+            uploadAllProviders = p[K.uploadAll] ?: true,
+            uploadProviderKeys = p[K.uploadProviderKeys].orEmpty(),
             sendSubId = p[K.sendSubId] ?: -1,
             notificationsEnabled = p[K.notificationsEnabled] ?: true,
             notifyCredit = p[K.notifyCredit] ?: true,
@@ -156,6 +164,27 @@ class SettingsStore @Inject constructor(@ApplicationContext private val context:
     suspend fun setCaptureShopId(v: String?) = put(K.captureShopId, v)
     suspend fun setSelectedShopId(v: String?) = put(K.selectedShopId, v)
     suspend fun setCaptureSubIds(v: Set<Int>) = put(K.captureSubIds, v.map { it.toString() }.toSet())
+
+    /**
+     * Switches between "all banks" and "only selected banks". The first switch to "only selected" starts from
+     * [seedKeys] (every known bank), so nothing changes until the user unticks a bank.
+     */
+    suspend fun setUploadAllProviders(all: Boolean, seedKeys: Set<String> = emptySet()) {
+        context.dataStore.edit {
+            if (!all && it[K.uploadProviderKeys].isNullOrEmpty()) it[K.uploadProviderKeys] = seedKeys
+            it[K.uploadAll] = all
+        }
+    }
+
+    suspend fun setUploadProviderKeys(v: Set<String>) = put(K.uploadProviderKeys, v)
+
+    /** Read-modify-write in one transaction, so quick taps on several banks never lose one. */
+    suspend fun toggleUploadProvider(key: String, on: Boolean) {
+        context.dataStore.edit {
+            val current = it[K.uploadProviderKeys].orEmpty()
+            it[K.uploadProviderKeys] = if (on) current + key else current - key
+        }
+    }
     suspend fun setSendSubId(v: Int) = put(K.sendSubId, v)
     suspend fun setNotificationsEnabled(v: Boolean) = put(K.notificationsEnabled, v)
     suspend fun setNotifyCredit(v: Boolean) = put(K.notifyCredit, v)

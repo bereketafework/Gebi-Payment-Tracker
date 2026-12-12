@@ -97,6 +97,7 @@
     <string name="spoof_warning">ሐሰተኛ SMS ሊሆን ይችላል — የተላከው ከግል ቁጥር እንጂ ከባንኩ አይደለም። ዕቃ ከማስረከብዎ በፊት የባንክ መተግበሪያዎን ያረጋግጡ።</string>
     <string name="pending_upload">ገና አልተላከም</string>
     <string name="upload_failed">መላክ አልተሳካም</string>
+    <string name="local_only">በዚህ ስልክ ላይ ብቻ</string>
     <string name="all_shops">ሁሉም ሱቆች</string>
     <string name="invitations_banner">%1$d የሱቅ ግብዣ(ዎች) አለዎት</string>
 
@@ -306,6 +307,23 @@
     <string name="s_gateway">ሰርቨሩ በዚህ ስልክ በኩል SMS እንዲልክ ፍቀድ</string>
     <string name="s_unknown_sender">ያልታወቁ ላኪዎችንም አንብብ</string>
     <string name="s_share_unknown">የባንክ ቅርጸቶችን ለማሻሻል ያግዙ (ስም-አልባ)</string>
+    <string name="s_upload_banks">የሚላኩ ባንኮች</string>
+    <string name="s_upload_banks_all">ሁሉም ባንኮች</string>
+    <string name="s_upload_banks_some">%1$d ተመርጠዋል። ሌሎች ባንኮች በዚህ ስልክ ላይ ይቀራሉ።</string>
+    <string name="s_upload_banks_none">ምንም አልተመረጠም፤ ወደ ሱቁ ምንም አይላክም</string>
+    <string name="s_choose">ምረጥ</string>
+    <string name="banks_intro">Gebi በዚህ ስልክ ላይ ከሁሉም ባንኮች የሚመጡ SMSዎችን ያነባል። ወደ ሱቁ የሚላኩት እርስዎ የመረጧቸው ባንኮች ብቻ ናቸው። የሌሎች ባንኮች መልዕክቶች በዚህ ስልክ ላይ ይቀራሉ፤ እዚህ ያዩዋቸዋል፣ ነገር ግን ወደ ሰርቨሩ አይጫኑም፣ ለሠራተኞችም በSMS አይላኩም።</string>
+    <string name="banks_all">ሁሉም ባንኮች</string>
+    <string name="banks_all_hint">ወደፊት በማሻሻያ የሚጨመሩ ባንኮችንም ይጨምራል።</string>
+    <string name="banks_some">እኔ የምመርጣቸው ባንኮች ብቻ</string>
+    <string name="banks_some_hint">ወደፊት የሚጨመሩ ባንኮች እስኪመርጧቸው ድረስ አይላኩም።</string>
+    <string name="banks_none_warning">ምንም ባንክ አልተመረጠም፤ ስለዚህ ከዚህ ስልክ ወደ ሱቁ ምንም አይላክም።</string>
+    <string name="banks_search">ባንኮችን ፈልግ</string>
+    <string name="banks_select_all">ሁሉንም ምረጥ</string>
+    <string name="banks_clear">አጽዳ</string>
+    <string name="banks_other">ሌሎች ላኪዎች</string>
+    <string name="banks_other_hint">ከሚታወቅ ባንክ ያልሆኑ የክፍያ የሚመስሉ SMSዎች</string>
+    <string name="banks_note">ለውጦቹ ለአዲስ መልዕክቶችና ገና ላልተላኩ መልዕክቶች ይሠራሉ። ቀድመው የተላኩ መልዕክቶች በሱቁ ዘንድ ይቆያሉ።</string>
     <string name="s_notifications">ማሳወቂያዎች</string>
     <string name="s_notif_enabled">የክፍያ ማሳወቂያዎች</string>
     <string name="s_notif_credit">ገቢ</string>

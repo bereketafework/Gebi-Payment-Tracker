@@ -200,6 +200,8 @@ export interface DeviceHealth {
   pendingOutbox: number;
   simCount: number;
   oem: string | null;
+  /** Banks the phone sends; the others stay on the phone. null or absent = every bank. Set on the phone. */
+  uploadProviders?: string[] | null;
 }
 
 export interface Device {

@@ -2,6 +2,7 @@ package et.gebi.app.ui.settings
 
 import android.content.Context
 import androidx.biometric.BiometricManager
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -156,7 +157,7 @@ class SettingsViewModel @Inject constructor(
 }
 
 @Composable
-fun SettingsScreen(onOpenDevices: () -> Unit, onRerunOnboarding: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(onOpenDevices: () -> Unit, onOpenBanks: () -> Unit, onRerunOnboarding: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val user by vm.user.collectAsStateWithLifecycle()
     val shops by vm.managedShops.collectAsStateWithLifecycle()
@@ -203,6 +204,25 @@ fun SettingsScreen(onOpenDevices: () -> Unit, onRerunOnboarding: () -> Unit, vm:
                 if (on && (p.captureShopId == null || !vm.env.hasSmsCapturePermissions)) onRerunOnboarding() else vm.setCaptureEnabled(on)
             }
             if (shops.isNotEmpty()) ChoiceField(stringResource(R.string.s_capture_shop), shops.map { it.id to it.name }, p.captureShopId) { vm.setCaptureShop(it) }
+            Row(
+                Modifier.fillMaxWidth().clickable(onClick = onOpenBanks).padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.s_upload_banks), style = MaterialTheme.typography.bodyLarge)
+                    val noneSelected = !p.uploadAllProviders && p.uploadProviderKeys.isEmpty()
+                    Text(
+                        when {
+                            p.uploadAllProviders -> stringResource(R.string.s_upload_banks_all)
+                            noneSelected -> stringResource(R.string.s_upload_banks_none)
+                            else -> stringResource(R.string.s_upload_banks_some, p.uploadProviderKeys.size)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (noneSelected) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                OutlinedButton(onClick = onOpenBanks) { Text(stringResource(R.string.s_choose)) }
+            }
             if (sims.size > 1) {
                 Text(stringResource(R.string.s_capture_sim), style = MaterialTheme.typography.labelLarge)
                 Row(verticalAlignment = Alignment.CenterVertically) {

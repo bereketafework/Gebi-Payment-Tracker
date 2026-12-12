@@ -32,6 +32,10 @@ class OfflineFallback @Inject constructor(
         val tx = txDao.getByClientId(clientId) ?: return "missing"
         if (tx.uploadState == TransactionEntity.UPLOAD_UPLOADED || tx.uploadState == TransactionEntity.UPLOAD_DUPLICATE) return "uploaded in time"
         if (tx.fallbackState != TransactionEntity.FALLBACK_NONE) return "already ${tx.fallbackState}"
+        // Banks kept on this phone are never relayed to staff by SMS either.
+        if (tx.origin == TransactionEntity.ORIGIN_CAPTURED && !UploadPolicy.allows(tx.providerKey, settings.snapshot())) {
+            return skip(clientId, "bank not selected for sending")
+        }
         val config = shops.cachedCaptureConfig()?.takeIf { it.shopId == tx.shopId }
             ?: return skip(clientId, "no cached capture config")
         if (!sender.canSend()) return skip(clientId, "cannot send SMS")

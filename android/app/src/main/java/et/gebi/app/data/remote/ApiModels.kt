@@ -239,7 +239,9 @@ data class DeviceHealth(
     val simCount: Int = 0,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val oem: String? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val appVersion: String? = null,
-    @EncodeDefault(EncodeDefault.Mode.NEVER) val appVersionCode: Int? = null
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val appVersionCode: Int? = null,
+    /** Banks this phone sends (UploadPolicy); null = every bank. Always sent, so switching back to all clears it. */
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS) val uploadProviders: List<String>? = null
 )
 
 @Serializable

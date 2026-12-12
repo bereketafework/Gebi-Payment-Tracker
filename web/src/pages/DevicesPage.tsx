@@ -12,6 +12,7 @@ import { canManage, useCurrentShop } from '../hooks/useShops';
 import { shopsApi } from '../lib/api/endpoints';
 import type { Device } from '../lib/api/types';
 import { relativeTime } from '../lib/dates';
+import { describeUploadProviders } from '../lib/providers';
 import { qk } from '../lib/query-client';
 
 function Check({ ok, label, hint }: { ok: boolean | null | undefined; label: string; hint?: string }) {
@@ -43,6 +44,7 @@ function DeviceCard({ device, silentAfterMinutes, now }: { device: Device; silen
   const lastSeenMin = device.lastSeenAt ? (now - new Date(device.lastSeenAt).getTime()) / 60000 : null;
   const silent = lastSeenMin === null || lastSeenMin > silentAfterMinutes;
   const healthy = !silent && h?.smsPermission && h?.notificationPermission && h?.batteryOptimizationIgnored;
+  const banks = describeUploadProviders(h?.uploadProviders);
 
   return (
     <Card className={silent ? 'ring-2 ring-red-500' : undefined}>
@@ -62,6 +64,15 @@ function DeviceCard({ device, silentAfterMinutes, now }: { device: Device; silen
           <Stat label="SIM cards">{h?.simCount ?? '—'}</Stat>
           <Stat label="Push">{device.hasPushToken ? device.pushProvider : 'none'}</Stat>
           <Stat label="Sends SMS">{device.capabilities.smsSend ? 'yes' : 'no'}</Stat>
+          <div className="col-span-2">
+            <dt className="text-xs text-slate-500">Banks sent to this shop</dt>
+            <dd className="text-sm font-medium">{banks.label}</dd>
+            {!banks.all && (
+              <dd className="mt-0.5 text-xs text-slate-500">
+                Chosen on the phone. Payments from other banks stay on the phone and won't appear here.
+              </dd>
+            )}
+          </div>
         </dl>
         <ul className="space-y-1.5">
           <Check ok={h?.smsPermission} label="SMS permission" hint="Open Gebi on the phone and grant SMS access (Android may require 'Allow restricted settings')." />

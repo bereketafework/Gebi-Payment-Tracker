@@ -37,6 +37,7 @@ import et.gebi.app.ui.expected.ExpectedScreen
 import et.gebi.app.ui.feed.FeedScreen
 import et.gebi.app.ui.lock.LockScreen
 import et.gebi.app.ui.onboarding.OnboardingScreen
+import et.gebi.app.ui.settings.BanksScreen
 import et.gebi.app.ui.settings.SettingsScreen
 import et.gebi.app.ui.shops.MemberRuleScreen
 import et.gebi.app.ui.shops.ShopDetailScreen
@@ -55,6 +56,7 @@ object Routes {
     const val SHOP_SETTINGS = "shop/{shopId}/settings"
     const val MEMBER_RULE = "shop/{shopId}/rule/{memberId}?name={name}"
     const val DEVICES = "devices"
+    const val BANKS = "settings/banks"
     const val ONBOARDING = "onboarding"
 
     fun tx(id: Long) = "tx/$id"
@@ -140,6 +142,7 @@ private fun MainNav(vm: AppViewModel) {
             composable(Routes.SETTINGS) {
                 SettingsScreen(
                     onOpenDevices = { nav.navigate(Routes.DEVICES) },
+                    onOpenBanks = { nav.navigate(Routes.BANKS) },
                     onRerunOnboarding = { nav.navigate(Routes.ONBOARDING) }
                 )
             }
@@ -166,6 +169,7 @@ private fun MainNav(vm: AppViewModel) {
                 )
             ) { MemberRuleScreen(onBack = { nav.popBackStack() }) }
             composable(Routes.DEVICES) { DevicesScreen(onBack = { nav.popBackStack() }) }
+            composable(Routes.BANKS) { BanksScreen(onBack = { nav.popBackStack() }) }
             composable(Routes.ONBOARDING) { OnboardingScreen(onFinished = { nav.popBackStack() }) }
         }
     }

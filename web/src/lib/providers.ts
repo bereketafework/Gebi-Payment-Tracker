@@ -46,3 +46,18 @@ export function providerShortName(key: string): string {
 export function providerName(key: string): string {
   return KNOWN_PROVIDERS.find((p) => p.key === key)?.name ?? key;
 }
+
+/** The parser's key for payment-like SMS from a sender that is not a known bank. */
+export const OTHER_SENDERS_KEY = 'custom';
+
+/**
+ * What a capture phone sends to the shop, for the Devices page. The phone owner chooses this on the
+ * phone (Settings → Banks to send); banks not listed never leave the phone.
+ */
+export function describeUploadProviders(keys: string[] | null | undefined, maxNames = 4): { all: boolean; label: string } {
+  if (keys == null) return { all: true, label: 'All banks' };
+  if (keys.length === 0) return { all: false, label: 'None: nothing is sent' };
+  const names = keys.map((k) => (k === OTHER_SENDERS_KEY ? 'Other senders' : providerShortName(k)));
+  const shown = names.slice(0, maxNames).join(', ');
+  return { all: false, label: names.length > maxNames ? `${shown} +${names.length - maxNames} more` : shown };
+}

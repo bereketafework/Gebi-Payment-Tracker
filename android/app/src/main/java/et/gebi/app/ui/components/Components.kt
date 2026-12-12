@@ -279,6 +279,10 @@ fun TransactionRow(tx: TransactionEntity, ethiopian: Boolean, amharic: Boolean, 
                     TransactionEntity.UPLOAD_PENDING, TransactionEntity.UPLOAD_UPLOADING ->
                         Pill(stringResource(R.string.pending_upload), c.warningContainer, c.warning)
                     TransactionEntity.UPLOAD_FAILED -> Pill(stringResource(R.string.upload_failed), c.dangerContainer, c.danger)
+                    // Captured but never sent: a bank kept on this phone, or capture without a shop.
+                    TransactionEntity.UPLOAD_NOT_REQUIRED -> if (tx.origin == TransactionEntity.ORIGIN_CAPTURED) {
+                        Pill(stringResource(R.string.local_only), c.neutralContainer, MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
                 if (!tx.reference.isNullOrBlank()) {
                     Text(

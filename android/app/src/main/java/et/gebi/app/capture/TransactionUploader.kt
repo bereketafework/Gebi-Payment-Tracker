@@ -38,6 +38,11 @@ class TransactionUploader @Inject constructor(
         val tx = txDao.getByClientId(clientId) ?: return Outcome.DONE
         if (tx.uploadState == TransactionEntity.UPLOAD_UPLOADED || tx.uploadState == TransactionEntity.UPLOAD_DUPLICATE) return Outcome.DONE
         val shopId = tx.shopId ?: return Outcome.DONE
+        if (tx.origin == TransactionEntity.ORIGIN_CAPTURED && !UploadPolicy.allows(tx.providerKey, settings.snapshot())) {
+            // The user stopped sending this bank before this one went out: it stays on the phone.
+            txDao.setUploadState(clientId, TransactionEntity.UPLOAD_NOT_REQUIRED, UploadPolicy.NOT_SELECTED)
+            return Outcome.DONE
+        }
         if (!secure.hasSession) return Outcome.RETRY
         if (txDao.claimUpload(clientId) == 0) {
             // The offline fallback is sending SMS right now; upload right after it records deviceDeliveries.

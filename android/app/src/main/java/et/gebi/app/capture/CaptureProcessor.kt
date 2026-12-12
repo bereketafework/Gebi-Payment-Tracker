@@ -11,6 +11,7 @@ import et.gebi.app.data.remote.ApiClient
 import et.gebi.app.data.remote.UnknownFormatReport
 import et.gebi.app.data.repo.ShopRepository
 import et.gebi.app.notifications.Notifier
+import et.gebi.app.parser.RuleEngine
 import et.gebi.app.parser.RulesRepository
 import et.gebi.app.parser.model.ParsedTransaction
 import et.gebi.app.parser.model.TxFlags
@@ -53,16 +54,18 @@ class CaptureProcessor @Inject constructor(
 
     private suspend fun processRow(row: OutboxSmsEntity): Outcome {
         val prefs = settings.snapshot()
-        settings.setLastSmsAt(maxOf(prefs.lastSmsAtMillis, row.receivedAtMillis))
+        val engine = rules.engine()
+        val senderProvider = engine.matchProvider(row.sender, row.body)?.key ?: RuleEngine.CUSTOM_KEY
+        // "Last bank SMS" goes to the server in the heartbeat: only for banks this phone sends.
+        if (UploadPolicy.allows(senderProvider, prefs)) settings.setLastSmsAt(maxOf(prefs.lastSmsAtMillis, row.receivedAtMillis))
 
         if (prefs.captureSubIds.isNotEmpty() && row.subscriptionId != null && row.subscriptionId !in prefs.captureSubIds) {
             return ignore(row, "SIM not selected for capture")
         }
 
-        val engine = rules.engine()
         val parsed = engine.parse(row.sender, row.body, prefs.allowUnknownSenderFallback)
         if (parsed == null) {
-            maybeReportUnknown(row, engine.matchProvider(row.sender, row.body)?.key, prefs.shareUnknownFormats)
+            maybeReportUnknown(row, senderProvider, prefs.shareUnknownFormats && UploadPolicy.allows(senderProvider, prefs))
             return ignore(row, "not a transaction")
         }
 
@@ -79,7 +82,9 @@ class CaptureProcessor @Inject constructor(
         val flags = parsed.flags.toMutableSet()
         if (row.capturedAtMillis - row.receivedAtMillis > lateMinutes * 60_000L) flags += TxFlags.LATE_CAPTURE
 
-        val uploadable = captureShop != null && secure.hasSession && prefs.captureEnabled
+        // A bank the user did not select is still saved and shown here, but stays on this phone only.
+        val uploadable = captureShop != null && secure.hasSession && prefs.captureEnabled &&
+            UploadPolicy.allows(parsed.providerKey, prefs)
         val entity = toEntity(row, parsed, flags, captureShop, config?.shopName, engine.patternVersion, uploadable)
         val localId = txDao.insertIgnore(entity)
         if (localId <= 0) return ignore(row, "duplicate clientId")
@@ -146,9 +151,13 @@ class CaptureProcessor @Inject constructor(
         seen = false
     )
 
-    /** Consent-only, anonymized report of a bank-looking SMS that no rule could parse. Best effort. */
-    private suspend fun maybeReportUnknown(row: OutboxSmsEntity, providerGuess: String?, consent: Boolean) {
+    /**
+     * Consent-only, anonymized report of a bank-looking SMS that no rule could parse. Best effort.
+     * [consent] is false for banks the user keeps on this phone. [providerKey] is CUSTOM_KEY for unknown senders.
+     */
+    private suspend fun maybeReportUnknown(row: OutboxSmsEntity, providerKey: String, consent: Boolean) {
         if (!consent) return
+        val providerGuess = providerKey.takeIf { it != RuleEngine.CUSTOM_KEY }
         if (providerGuess == null && !SmsSkeleton.looksFinancial(row.body)) return
         val skeleton = SmsSkeleton.of(row.body)
         api.callUnit {

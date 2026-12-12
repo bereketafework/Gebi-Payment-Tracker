@@ -99,6 +99,7 @@
     <string name="spoof_warning">Possible fake SMS — sent from a personal number, not the bank. Check your bank app before handing over goods.</string>
     <string name="pending_upload">Not uploaded yet</string>
     <string name="upload_failed">Upload failed</string>
+    <string name="local_only">On this phone only</string>
     <string name="all_shops">All shops</string>
     <string name="invitations_banner">You have %1$d shop invitation(s)</string>
 
@@ -308,6 +309,23 @@
     <string name="s_gateway">Let the server send SMS through this phone</string>
     <string name="s_unknown_sender">Also parse unknown senders</string>
     <string name="s_share_unknown">Help improve bank formats (anonymous)</string>
+    <string name="s_upload_banks">Banks to send</string>
+    <string name="s_upload_banks_all">All banks</string>
+    <string name="s_upload_banks_some">%1$d selected. Other banks stay on this phone.</string>
+    <string name="s_upload_banks_none">None selected: nothing is sent to the shop</string>
+    <string name="s_choose">Choose</string>
+    <string name="banks_intro">Gebi reads SMS from every bank on this phone. Only the banks you choose are sent to the shop. Messages from other banks stay on this phone: you still see them here, but they are never uploaded or texted to staff.</string>
+    <string name="banks_all">All banks</string>
+    <string name="banks_all_hint">Also banks added in future updates.</string>
+    <string name="banks_some">Only the banks I choose</string>
+    <string name="banks_some_hint">Banks added in future updates aren\'t sent until you tick them.</string>
+    <string name="banks_none_warning">No bank is ticked, so nothing from this phone is sent to the shop.</string>
+    <string name="banks_search">Search banks</string>
+    <string name="banks_select_all">Select all</string>
+    <string name="banks_clear">Clear</string>
+    <string name="banks_other">Other senders</string>
+    <string name="banks_other_hint">Payment-like SMS that aren\'t from a known bank</string>
+    <string name="banks_note">Changes apply to new messages and to messages not sent yet. Messages already sent stay with the shop.</string>
     <string name="s_notifications">Notifications</string>
     <string name="s_notif_enabled">Payment notifications</string>
     <string name="s_notif_credit">Money in</string>

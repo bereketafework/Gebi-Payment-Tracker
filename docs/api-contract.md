@@ -127,8 +127,12 @@ Cashiers/viewers see only transactions matching their rule, projected with their
 ```
 ```json
 DeviceHealth { "smsPermission": true, "notificationPermission": true, "batteryOptimizationIgnored": true,
-  "notificationListener": false, "lastSmsAt": "...", "pendingOutbox": 0, "simCount": 2, "oem": "TECNO" }
+  "notificationListener": false, "lastSmsAt": "...", "pendingOutbox": 0, "simCount": 2, "oem": "TECNO",
+  "uploadProviders": ["cbe", "telebirr"] }
 ```
+`uploadProviders`: the banks (provider keys; `custom` = unknown senders) this phone sends, chosen on the phone. `null`,
+or absent on older apps, means every bank. Transactions from other banks never leave the phone. Display only: the
+server cannot set it. The heartbeat schema is strict, so the server must be deployed before an app that sends this field.
 
 ### 3.8 TransactionView (projected per viewer; hidden fields are `null` and listed in `hidden`)
 ```json

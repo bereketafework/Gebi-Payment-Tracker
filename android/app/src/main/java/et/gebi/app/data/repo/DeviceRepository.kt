@@ -2,6 +2,7 @@ package et.gebi.app.data.repo
 
 import et.gebi.app.BuildConfig
 import et.gebi.app.capture.DeviceEnvironment
+import et.gebi.app.capture.UploadPolicy
 import et.gebi.app.data.db.TransactionDao
 import et.gebi.app.data.prefs.SettingsStore
 import et.gebi.app.data.remote.ApiClient
@@ -96,7 +97,7 @@ class DeviceRepository @Inject constructor(
     suspend fun heartbeat(): Result<HeartbeatResponse> {
         val id = deviceId() ?: return Result.failure(IllegalStateException("Device not registered"))
         val p = settings.snapshot()
-        val health = env.health(txDao.countPendingUploads(), p.lastSmsAtMillis, BuildConfig.VERSION_NAME)
+        val health = env.health(txDao.countPendingUploads(), p.lastSmsAtMillis, BuildConfig.VERSION_NAME, UploadPolicy.reported(p))
         return api.call { heartbeat(id, health) }.onSuccess { settings.setLastHeartbeat(System.currentTimeMillis()) }
     }
 

@@ -22,6 +22,9 @@
 ## Privacy (Proclamation 1321/2024)
 
 - Raw SMS bodies are **not stored** by default (`capture.storeRawSms=false`); parsed fields are.
+- The capture phone's owner chooses which banks are sent (Settings → Banks to send). Transactions from other banks
+  are parsed and kept on the phone only: not uploaded, not relayed by SMS, not reported as unknown formats, and not
+  counted in the heartbeat's last-SMS time. The choice is made on the phone; the server only displays it.
 - Unknown-format reports are digit-masked skeletons, sent only with the owner's consent.
 - Verification records store account numbers masked (`****1234`).
 - Logs redact authorization headers, cookies and release/idempotency tokens; URLs are logged without query strings.

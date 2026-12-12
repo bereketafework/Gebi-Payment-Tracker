@@ -18,6 +18,11 @@ export const deviceHealthSchema = z
     oem: z.string().max(40).optional(),
     appVersion: z.string().max(40).optional(),
     appVersionCode: z.number().int().optional(),
+    /**
+     * Banks the phone sends (chosen on the phone; the others never leave it). null = every bank.
+     * Display only: the server cannot change it. Absent on apps that predate the setting.
+     */
+    uploadProviders: z.array(z.string().min(1).max(40)).max(200).nullable().optional(),
   })
   .strict();
 

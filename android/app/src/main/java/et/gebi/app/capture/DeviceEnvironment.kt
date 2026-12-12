@@ -70,7 +70,7 @@ class DeviceEnvironment @Inject constructor(@ApplicationContext private val cont
         }.getOrDefault(emptyList())
     }
 
-    fun health(pendingOutbox: Int, lastSmsAtMillis: Long, appVersion: String): DeviceHealth = DeviceHealth(
+    fun health(pendingOutbox: Int, lastSmsAtMillis: Long, appVersion: String, uploadProviders: List<String>?): DeviceHealth = DeviceHealth(
         smsPermission = hasSmsCapturePermissions,
         notificationPermission = hasNotificationPermission,
         batteryOptimizationIgnored = isIgnoringBatteryOptimizations,
@@ -80,7 +80,8 @@ class DeviceEnvironment @Inject constructor(@ApplicationContext private val cont
         simCount = activeSims().size.takeIf { it > 0 } ?: if (hasTelephony) 1 else 0,
         oem = oem.take(40).ifBlank { null },
         appVersion = appVersion,
-        appVersionCode = et.gebi.app.BuildConfig.VERSION_CODE
+        appVersionCode = et.gebi.app.BuildConfig.VERSION_CODE,
+        uploadProviders = uploadProviders
     )
 
     // ---- intents used by onboarding/settings ------------------------------------------------------------
