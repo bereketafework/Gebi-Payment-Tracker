@@ -24,15 +24,23 @@ export interface CheckContext {
 export function runChecks(r: ReceiptData, ctx: CheckContext): Check[] {
   const checks: Check[] = [];
   if (r.status) {
-    const ok = /complet|success|paid|approved|settled/i.test(r.status) && !/fail|revers|cancel|pending/i.test(r.status);
-    checks.push({ name: 'STATUS_COMPLETED', ok, detail: ok ? null : `Bank status: ${r.status}` });
+    // Only a status we understand decides: a failed/reversed transfer fails, a completed one passes.
+    // Unknown wording (a layout change read the wrong cell) is not evidence either way: no check.
+    const failed = /fail|revers|cancel|pending|declin|reject|expire|refund/i.test(r.status);
+    const done = /complet|success|paid|approved|settled|confirmed/i.test(r.status);
+    if (failed || done) {
+      const ok = done && !failed;
+      checks.push({ name: 'STATUS_COMPLETED', ok, detail: ok ? null : `Bank status: ${r.status}` });
+    }
   }
   if (ctx.expectedAmount && r.amount) {
     const ok = withinTolerance(r.amount, ctx.expectedAmount, ctx.tolerance ?? '0.00');
     checks.push({ name: 'AMOUNT_MATCH', ok, detail: ok ? null : `Receipt ${r.amount} ≠ expected ${ctx.expectedAmount}` });
   }
   const suffixes = (ctx.shopAccountSuffixes ?? []).map(last4).filter((x): x is string => !!x);
-  if (ctx.direction !== 'DEBIT' && suffixes.length && r.receiverAccount) {
+  // Only for money coming IN: the receiver must be one of the shop's accounts. A payment the shop made
+  // (DEBIT, e.g. airtime or a supplier transfer) is received by someone else by definition.
+  if (ctx.direction === 'CREDIT' && suffixes.length && r.receiverAccount) {
     const got = last4(r.receiverAccount);
     const ok = !!got && suffixes.includes(got);
     checks.push({ name: 'RECEIVER_ACCOUNT_MATCH', ok, detail: ok ? null : `Paid to account …${got ?? '?'}, not this shop's account` });

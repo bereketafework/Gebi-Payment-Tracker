@@ -122,31 +122,46 @@ const telebirr: Adapter = {
     return [{ url: `https://transactioninfo.ethiotelecom.et/receipt/${enc(ref.toUpperCase())}`, tls: 'insecure', expect: 'html' }];
   },
   parse(doc) {
-    const cells = ((doc.json as { cells?: string[] } | null)?.cells ?? []).map((c) => c.trim());
-    const after = (label: RegExp) => {
-      const i = cells.findIndex((c) => label.test(c));
-      return i >= 0 && i + 1 < cells.length ? cells[i + 1] || null : null;
-    };
-    const r = emptyReceipt();
-    r.payerName = after(/Payer Name/i);
-    r.payerAccount = after(/Payer telebirr no/i);
-    r.receiverName = after(/Credited Party name/i);
-    r.receiverAccount = after(/Credited party account no/i) ?? after(/Bank account number/i);
-    r.status = after(/transaction status/i);
-    r.reason = after(/Payment Reason/i);
-    const h = cells.findIndex((c) => /Invoice No/i.test(c));
-    if (h >= 0 && /Payment date/i.test(cells[h + 1] ?? '') && /Settled Amount/i.test(cells[h + 2] ?? '')) {
-      r.reference = cells[h + 3] || null;
-      r.date = dateOf(cells[h + 4] ?? null);
-      r.amount = amountOf(cells[h + 5] ?? null);
-    }
-    if (!r.amount) {
-      const f = extractFields(doc, withSyn({ amount: ['settled amount', 'total paid amount'] }));
-      return { ...f, ...Object.fromEntries(Object.entries(r).filter(([, v]) => v !== null)) } as ReceiptData;
-    }
-    return r;
+    return parseTelebirrCells(((doc.json as { cells?: string[] } | null)?.cells ?? []).map((c) => c.trim()), doc);
   },
 };
+
+/**
+ * telebirr receipt cells are bilingual labels ("የከፋይ ስም/Payer Name") each followed by its value cell.
+ * A label must be the WHOLE cell (Amharic part, "/", English part): a value never matches a label, so a
+ * missing value reads as null instead of the next label. Exported for tests.
+ */
+export function parseTelebirrCells(cells: string[], doc: ParsedDocument): ReceiptData {
+  const isLabel = (c: string, en: RegExp) => c.length <= 90 && new RegExp(`(?:^|/)\\s*${en.source}\\s*$`, 'i').test(c);
+  const anyLabel = (c: string) => /\/\s*[A-Za-z][A-Za-z .'()]{2,60}$/.test(c) && c.length <= 90;
+  const after = (en: RegExp) => {
+    const i = cells.findIndex((c) => isLabel(c, en));
+    if (i < 0) return null;
+    const v = cells[i + 1] ?? '';
+    return v && !anyLabel(v) ? v : null;
+  };
+  const r = emptyReceipt();
+  r.payerName = after(/Payer Name/);
+  r.payerAccount = after(/Payer telebirr no\.?/);
+  r.receiverName = after(/Credited Party name/);
+  r.receiverAccount = after(/Credited party account no/) ?? after(/Bank account number/);
+  r.status = after(/transaction status/);
+  r.reason = after(/Payment Reason/);
+  const airtimeFor = after(/Airtime purchased for/);
+  if (airtimeFor) r.reason = [r.reason, `airtime for ${airtimeFor}`].filter(Boolean).join(' · ');
+  // Invoice table: three header cells, then the values in the same order.
+  const h = cells.findIndex((c) => isLabel(c, /Invoice No\.?/));
+  if (h >= 0 && isLabel(cells[h + 1] ?? '', /Payment date/) && isLabel(cells[h + 2] ?? '', /Settled Amount/)) {
+    r.reference = cells[h + 3] || null;
+    r.date = dateOf(cells[h + 4] ?? null);
+    r.amount = amountOf(cells[h + 5] ?? null);
+  }
+  if (!r.amount) {
+    const f = extractFields(doc, withSyn({ amount: ['settled amount', 'total paid amount'] }));
+    return { ...f, ...Object.fromEntries(Object.entries(r).filter(([, v]) => v !== null)) } as ReceiptData;
+  }
+  return r;
+}
 
 // ---------------------------------------------------------------------------------------------
 // Bank of Abyssinia — JSON slip API (id = FT reference (12) + last 5 account digits)
@@ -267,16 +282,23 @@ const zemen: Adapter = {
 // CBE Birr — PDF by TID + payer phone
 // ---------------------------------------------------------------------------------------------
 const cbebirr: Adapter = {
-  info: { id: 'cbebirr', name: 'CBE Birr', type: 'wallet', status: 'BETA', requiresAccount: false, requiresPhone: true, inputHint: 'Transaction ID (10-11 chars) + payer phone number' },
+  info: { id: 'cbebirr', name: 'CBE Birr', type: 'wallet', status: 'BETA', requiresAccount: false, requiresPhone: true, inputHint: 'Transaction ID (10-11 chars) + CBE Birr phone number' },
   hosts: ['cbepay1.cbe.com.et'],
   plan(input) {
     const link = linkFor(input.receiptUrl ?? input.qrData, this.hosts);
     const tid = (link?.searchParams.get('TID') ?? input.reference ?? '').trim().toUpperCase();
-    const ph = digits(link?.searchParams.get('PH') ?? input.phoneNumber);
     if (!/^[A-Z0-9]{8,12}$/.test(tid)) return { error: 'Provide the CBE Birr transaction ID' };
-    if (ph.length < 9) return { error: 'CBE Birr needs the payer phone number' };
-    const local9 = ph.slice(-9);
-    return [`251${local9}`, `0${local9}`].map((p) => ({ url: `https://cbepay1.cbe.com.et/aureceipt?TID=${enc(tid)}&PH=${p}`, tls: 'insecure' as const, expect: 'pdf' as const }));
+    // The receipt is keyed by TID + a wallet phone. Which party's phone depends on the transfer type (a
+    // transfer from a CBE bank account has no payer wallet), so every known candidate is tried in order.
+    const phones = [link?.searchParams.get('PH'), input.phoneNumber, ...(input.phoneCandidates ?? [])]
+      .map((p) => digits(p))
+      .filter((p) => p.length >= 9 && /^(?:251|0)?[79]\d{8}$/.test(p))
+      .map((p) => p.slice(-9));
+    const unique = [...new Set(phones)].slice(0, 4);
+    if (!unique.length) return { error: 'CBE Birr needs the phone number of the CBE Birr account' };
+    return unique.flatMap((local9) =>
+      [`251${local9}`, `0${local9}`].map((p) => ({ url: `https://cbepay1.cbe.com.et/aureceipt?TID=${enc(tid)}&PH=${p}`, tls: 'insecure' as const, expect: 'pdf' as const })),
+    );
   },
   parse(doc) {
     const r = extractFields(doc, withSyn({ amount: ['paid amount', 'amount'] }));

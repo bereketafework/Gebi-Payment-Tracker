@@ -8,11 +8,10 @@ import { RealtimePublisher } from '../realtime/realtime.publisher.ts';
 import { RulesService } from '../rules/rules.service.ts';
 import { isManager } from '../shops/shop-access.service.ts';
 import {
-  DEFAULT_OWNER_RULE,
-  DEFAULT_STAFF_RULE,
+  accessAllows,
   inQuietHours,
+  memberAccess,
   renderSmsTemplate,
-  resolveShareRule,
   resolveShopSettings,
   ruleMatches,
   ShareRule,
@@ -37,7 +36,10 @@ const RANK: Record<DeliveryStatus, number> = {
 interface Recipient {
   userId: string;
   role: Role;
+  /** The member's own rule narrowed by the shop's sharing policy. */
   rule: ShareRule;
+  /** Fields shown in this member's notifications: their own choice, within the shop policy. */
+  fields: ShareRule['fields'] | null;
   phone: string;
   email: string | null;
   fullName: string;
@@ -225,22 +227,27 @@ export class DeliveryService {
   }
 
   // ---------------------------------------------------------------------------------------------
-  /** Active members whose rule matches this transaction. `visibleOnly` ignores `enabled` notifications. */
-  async recipients(tx: Transaction & { shop: { name: string } }, visibleOnly = false): Promise<Recipient[]> {
+  /**
+   * Active members whose rule (narrowed by the shop's sharing policy) matches this transaction.
+   * `visibleOnly`: everyone who may SEE it (updates), whether or not they asked to be notified.
+   */
+  async recipients(tx: Transaction & { shop: { name: string; settings: Prisma.JsonValue } }, visibleOnly = false): Promise<Recipient[]> {
     const members = await this.prisma.shopMember.findMany({
       where: { shopId: tx.shopId, status: 'ACTIVE' },
       include: { user: { select: { id: true, phone: true, email: true, fullName: true, disabledAt: true } } },
     });
-    const subject = { direction: tx.direction, amount: tx.amount.toFixed(2), provider: tx.provider, accountId: tx.accountId };
+    const policy = resolveShopSettings(tx.shop.settings).sharing;
+    const spoof = tx.flags.includes('SPOOF_SUSPECT');
+    const subject = { direction: tx.direction, amount: tx.amount.toFixed(2), provider: tx.provider, accountId: tx.accountId, spoof };
     const out: Recipient[] = [];
     for (const m of members) {
       if (m.user.disabledAt) continue;
-      const rule = resolveShareRule(m.rule, isManager(m.role) ? DEFAULT_OWNER_RULE : DEFAULT_STAFF_RULE);
-      const manager = isManager(m.role);
-      if (tx.flags.includes('SPOOF_SUSPECT') && !manager) continue; // never alarm staff with suspected fakes
-      const matches = ruleMatches(visibleOnly ? { ...rule, enabled: true } : rule, subject);
-      if (!matches && !(visibleOnly && manager)) continue;
-      out.push({ userId: m.userId, role: m.role, rule, phone: m.user.phone, email: m.user.email, fullName: m.user.fullName });
+      const access = memberAccess(m.role, m.rule, policy);
+      if (!accessAllows(access, subject)) continue; // the shop policy (or a staff rule) hides it from this member
+      if (spoof && !isManager(m.role)) continue; // never alarm staff with suspected fakes
+      const wanted = isManager(m.role) && visibleOnly ? true : ruleMatches(visibleOnly ? { ...access.rule, enabled: true } : access.rule, subject);
+      if (!wanted) continue;
+      out.push({ userId: m.userId, role: m.role, rule: access.rule, fields: access.rule.fields, phone: m.user.phone, email: m.user.email, fullName: m.user.fullName });
     }
     return out;
   }
@@ -248,7 +255,7 @@ export class DeliveryService {
   private viewFor(tx: Transaction & { shop: { name: string } }, r: Recipient): TransactionView {
     return toTransactionView(tx, {
       role: r.role,
-      fields: r.rule.fields,
+      fields: r.fields,
       shopName: tx.shop.name,
       providerShort: this.rules.provider(tx.provider)?.shortName,
     });

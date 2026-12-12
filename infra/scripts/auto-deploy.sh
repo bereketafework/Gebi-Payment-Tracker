@@ -12,11 +12,14 @@
 # release appears, this script downloads the APK, checks it and publishes it with scripts/publish-apk.sh:
 # the /download page offers it and phones are offered the update.
 #
+# Test apps: with GEBI_TEST_BUILDS=true in infra/.env, the debug build of every merge to main (CI's rolling
+# `test-build` prerelease, signed with the shared test key) is published the same way, once per build.
+#
 # Deploy right away instead of waiting for the timer:  bash infra/scripts/auto-deploy.sh
 # A release that failed to deploy is not retried until `production` moves again. To retry it anyway:
 #   rm .git/gebi-deploy-failed && bash infra/scripts/auto-deploy.sh
 # The same for an APK that could not be published:
-#   rm .git/gebi-apk-failed && bash infra/scripts/auto-deploy.sh
+#   rm .git/gebi-apk-failed && bash infra/scripts/auto-deploy.sh      (test apps: .git/gebi-test-apk-failed)
 
 # Reads KEY from .env in the current directory.
 env_get() { sed -n "s/^$1=//p" .env | tail -n 1; }
@@ -100,9 +103,7 @@ publish_latest_apk() {
   local infra="$1" repo="$2" slug latest version failed tmp base status notes
   failed="$repo/.git/gebi-apk-failed"
 
-  # owner/repo of the origin remote (https://github.com/owner/repo.git or git@github.com:owner/repo.git).
-  slug="$(git -C "$repo" remote get-url origin | sed -E 's#^(https?://[^/]+/|git@[^:]+:)##; s#\.git$##')"
-  [[ "$slug" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || return 0
+  slug="$(github_slug "$repo")" || return 0
 
   # github.com/<repo>/releases/latest redirects to the newest published release (no API rate limit).
   latest="$(curl -fsIL --max-time 30 -o /dev/null -w '%{url_effective}' "https://github.com/$slug/releases/latest")" || return 0
@@ -148,6 +149,54 @@ publish_latest_apk() {
   rm -rf "$tmp"
 }
 
+# owner/repo of the origin remote (https://github.com/owner/repo.git or git@github.com:owner/repo.git), or "".
+github_slug() {
+  local slug
+  slug="$(git -C "$1" remote get-url origin | sed -E 's#^(https?://[^/]+/|git@[^:]+:)##; s#\.git$##')"
+  [[ "$slug" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] && echo "$slug"
+}
+
+# Publishes the test app of the newest merge to main, once, if this server opted in. Called with `|| true`.
+publish_test_apk() {
+  local infra="$1" repo="$2" slug base meta code name sha apk failed tmp notes
+  [[ "$(sed -n 's/^GEBI_TEST_BUILDS=//p' "$infra/.env" 2>/dev/null | tail -n 1 | tr -d '"'"'"' ')" == "true" ]] || return 0
+  slug="$(github_slug "$repo")" || return 0
+  failed="$repo/.git/gebi-test-apk-failed"
+  base="https://github.com/$slug/releases/download/test-build"
+
+  # build.txt: code=, name=, sha256=, commit=, apk= (missing while CI replaces the release: retried).
+  meta="$(curl -fsSL --max-time 30 "$base/build.txt" 2>/dev/null)" || return 0
+  code="$(sed -n 's/^code=//p' <<<"$meta" | head -n 1)"
+  name="$(sed -n 's/^name=//p' <<<"$meta" | head -n 1)"
+  sha="$(sed -n 's/^sha256=//p' <<<"$meta" | head -n 1)"
+  apk="$(sed -n 's/^apk=//p' <<<"$meta" | head -n 1)"
+  [[ "$code" =~ ^[0-9]{1,9}$ && "$name" =~ ^[0-9A-Za-z._-]{1,40}$ && "$sha" =~ ^[0-9a-f]{64}$ && "$apk" =~ ^[0-9A-Za-z._-]{1,80}\.apk$ ]] || return 0
+  [[ "$(cat "$infra/.published-test-apk" 2>/dev/null)" == "$code" ]] && return 0
+  [[ -f "$failed" && "$(<"$failed")" == "$code" ]] && return 0
+
+  echo "Publishing test app $name (version code $code)"
+  tmp="$(mktemp -d)"
+  if ! curl -fsSL --max-time 900 -o "$tmp/$apk" "$base/$apk"; then
+    echo "Could not download test app $name. Will retry."
+    rm -rf "$tmp"
+    return 0
+  fi
+  if [[ "$(sha256sum "$tmp/$apk" | cut -d' ' -f1)" != "$sha" ]]; then
+    echo "!! Test app $name does not match its checksum (replaced while downloading?). Will retry." >&2
+    rm -rf "$tmp"
+    return 0
+  fi
+  notes="$(curl -fsSL --max-time 30 "$base/notes.txt" 2>/dev/null | head -c 4000 || true)"
+  if bash "$infra/scripts/publish-apk.sh" "$tmp/$apk" "$name" "$code" "$notes"; then
+    echo "$code" >"$infra/.published-test-apk"
+    rm -f "$failed"
+  else
+    echo "$code" >"$failed"
+    echo "!! Test app $name was not published (see above). Fix it, then: rm $failed" >&2
+  fi
+  rm -rf "$tmp"
+}
+
 # Everything runs inside main() so bash has read the whole file before the checkout replaces it.
 main() {
   set -euo pipefail
@@ -165,6 +214,7 @@ main() {
 
   deploy_production "$infra" "$repo"
   publish_latest_apk "$infra" "$repo" || true
+  publish_test_apk "$infra" "$repo" || true
 }
 
 main "$@"

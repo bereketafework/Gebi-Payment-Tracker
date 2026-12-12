@@ -42,6 +42,8 @@ interface Props {
   accounts: ShopAccount[];
   smsTemplate?: string;
   memberName: string;
+  /** Shown when a shop-wide rule limits this member (owners are exempt). */
+  policyNote?: string | null;
   saving?: boolean;
   error?: unknown;
   onSave: (rule: ShareRule) => void;
@@ -49,7 +51,7 @@ interface Props {
 }
 
 /** Editor for a member's ShareRule (contract §3.5). Every field is covered and explained. */
-export function ShareRuleEditor({ initial, accounts, smsTemplate, memberName, saving, error, onSave, onCancel }: Props) {
+export function ShareRuleEditor({ initial, accounts, smsTemplate, memberName, policyNote, saving, error, onSave, onCancel }: Props) {
   const t = useT();
   const [draft, setDraft] = useState<ShareRuleDraft>(() => ruleToDraft(initial));
   const [showProviders, setShowProviders] = useState(initial.providers.length > 0);
@@ -75,6 +77,11 @@ export function ShareRuleEditor({ initial, accounts, smsTemplate, memberName, sa
       }}
       noValidate
     >
+      {policyNote && (
+        <p className="rounded-lg bg-teal-50 px-3 py-2 text-sm text-teal-900 dark:bg-teal-500/10 dark:text-teal-200">
+          Shop-wide limit: {policyNote}. This rule can only narrow it.
+        </p>
+      )}
       <Switch
         checked={draft.enabled}
         onChange={(enabled) => setDraft({ ...draft, enabled })}

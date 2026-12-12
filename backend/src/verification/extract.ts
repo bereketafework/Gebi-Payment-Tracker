@@ -33,7 +33,10 @@ export function parseHtml(html: string): ParsedDocument {
   const $ = cheerio.load(html);
   $('script,style,noscript').remove();
   const pairs: Array<[string, string]> = [];
+  // Only innermost rows/cells: receipts nest tables, and an outer cell's text holds every label and value
+  // of its inner table (telebirr), which would otherwise match first and yield a label as the value.
   $('tr').each((_, tr) => {
+    if ($(tr).find('table').length > 0) return;
     const cells = $(tr)
       .children('td,th')
       .map((__, c) => clean($(c).text()))
@@ -54,8 +57,9 @@ export function parseHtml(html: string): ParsedDocument {
   for (const m of text.matchAll(/([A-Za-z][A-Za-z /&().'-]{2,40}):\s*([^:]{1,80}?)(?=\s+[A-Z][A-Za-z /&().'-]{2,40}:|$)/g)) {
     pairs.push([normLabel(m[1]), clean(m[2])]);
   }
-  // Telebirr-style header row followed by a value row.
+  // Telebirr-style header row followed by a value row (innermost cells only, in document order).
   const cells = $('td')
+    .filter((_, c) => $(c).find('td').length === 0)
     .map((_, c) => clean($(c).text()))
     .get();
   return { pairs, text, json: { cells } };
@@ -85,8 +89,14 @@ export function parseJson(json: unknown): ParsedDocument {
   return { pairs, text: pairs.map(([k, v]) => `${k}: ${v}`).join(' '), json };
 }
 
+/**
+ * Labels that never carry transaction fields: the issuer's own tax registration ("VAT Reg. Date
+ * 01/01/2003" on every telebirr receipt) and amounts in words.
+ */
+export const NON_TRANSACTION_LABELS = ['word', 'vat reg', 'tin no', 'p o box'];
+
 /** First pair whose normalized label contains one of the synonyms (in synonym priority order). */
-export function pick(doc: ParsedDocument, synonyms: string[], exclude: string[] = ['word']): string | null {
+export function pick(doc: ParsedDocument, synonyms: string[], exclude: string[] = NON_TRANSACTION_LABELS): string | null {
   for (const syn of synonyms.map(normLabel)) {
     for (const [label, value] of doc.pairs) {
       if (!value) continue;

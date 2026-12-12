@@ -25,6 +25,10 @@ val gebiVersionName = cfg("gebi.versionName", "GEBI_VERSION_NAME", "1.0.0")
 val keystorePath = cfg("gebi.keystorePath", "GEBI_KEYSTORE_PATH")
 val hasReleaseKeystore = keystorePath.isNotBlank() && File(keystorePath).exists()
 
+// Test (debug) builds from CI are signed with one shared debug keystore (secret GEBI_DEBUG_KEYSTORE_BASE64),
+// so every build installs over the previous one. Locally Android's default ~/.android/debug.keystore is used.
+val debugKeystorePath = cfg("gebi.debugKeystorePath", "GEBI_DEBUG_KEYSTORE_PATH")
+
 android {
     namespace = "et.gebi.app"
     compileSdk = 35
@@ -51,6 +55,15 @@ android {
     }
 
     signingConfigs {
+        getByName("debug") {
+            if (debugKeystorePath.isNotBlank() && File(debugKeystorePath).exists()) {
+                // Android's standard debug keystore credentials (not secret: they are the same everywhere).
+                storeFile = File(debugKeystorePath)
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
         create("release") {
             if (hasReleaseKeystore) {
                 storeFile = File(keystorePath)

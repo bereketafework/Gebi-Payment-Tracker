@@ -17,7 +17,7 @@
   "schemaVersion": 3,
   "patternVersion": 3,              // monotonically increasing bundle version
   "minAppVersion": 1,               // Android versionCode required to use this bundle
-  "otpExcludePatterns": [RegexSpec],// messages to ignore entirely (OTP etc.)
+  "otpExcludePatterns": [RegexSpec],// messages to ignore entirely (OTP, and airtime arriving on a line: not money)
   "peripheralAddresses": ["8888"],  // senders to ignore entirely
   "personalSenderPattern": "^(?:\\+?251|0)[79]\\d{8}$", // personal mobile numbers (spoof detection)
   "spoofBodyPattern": RegexSpec,    // bank-like text; from a personal number => SPOOF_SUSPECT
@@ -105,4 +105,7 @@ Only keys present in `expect` are asserted (`null` value = must be null; missing
 1. Add a sample (anonymized!) to `fixtures/<provider>.json` with the expected result.
 2. Add/adjust the provider pattern in `bundle/bundle.json`, bump `patternVersion`.
 3. `npm test` in `backend/` and `./gradlew test` in `android/` must pass.
-4. Merge → CI publishes the bundle; devices pick it up on next sync (signed, no app update needed).
+4. Merge → the next deploy publishes it: on startup the server publishes `bundle.json` whenever its content
+   differs from every version published from it before (fixtures must pass, else the live version stays).
+   The published version is never lower than the file's `patternVersion`, because phones keep the newest of
+   their built-in bundle and the server's. Devices pick it up on the next sync (signed, no app update needed).

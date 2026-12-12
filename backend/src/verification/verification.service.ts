@@ -56,6 +56,24 @@ interface StoredReceipt extends Omit<ReceiptData, 'date'> {
 
 const OUTCOME_RANK: Record<FetchOutcome, number> = { FOUND: 4, UNREACHABLE: 3, ERROR: 2, NOT_FOUND: 1, UNSUPPORTED: 0 };
 
+/**
+ * Version of the receipt readers. Cached receipts read by an older version are fetched again, so a
+ * reader fix also corrects receipts that were read wrongly before (e.g. telebirr v1 read labels as values).
+ */
+export const RECEIPT_PARSER_VERSION = 2;
+
+/** A receipt date outside 2015 … now+2 days is a misread (an issuer's registration date, a typo), not evidence. */
+export function saneReceiptDate(d: Date | null, now = Date.now()): Date | null {
+  if (!d || Number.isNaN(d.getTime())) return null;
+  return d.getUTCFullYear() >= 2015 && d.getTime() <= now + 2 * 86_400_000 ? d : null;
+}
+
+/** Ethiopian mobile numbers in their 9-digit local form (9XXXXXXXX / 7XXXXXXXX), else null. */
+export function localMobile(v: string | null | undefined): string | null {
+  const d = (v ?? '').replace(/\D/g, '');
+  return /^(?:251|0)?([79]\d{8})$/.exec(d)?.[1] ?? null;
+}
+
 export function maskAccount(v: string | null): string | null {
   if (!v) return null;
   const tail = last4(v);
@@ -129,6 +147,11 @@ export class VerificationService {
     const override = cfg.providers[adapter.info.id];
     if (override?.enabled === false) return save('UNSUPPORTED', { error: `${adapter.info.name} verification is disabled` });
 
+    // Wallet receipts keyed by a phone: someone checking their own payment is usually the wallet owner.
+    if (adapter.info.requiresPhone && ctx.requestedById && !ctx.transactionId) {
+      const me = await this.prisma.user.findUnique({ where: { id: ctx.requestedById }, select: { phone: true } });
+      if (me?.phone) input = { ...input, phoneCandidates: [...(input.phoneCandidates ?? []), me.phone] };
+    }
     const planned = adapter.plan(input);
     if ('error' in planned) return save('ERROR', { error: planned.error });
     const plans = dedupePlans(planned.map((p) => applyOverride(p, override)));
@@ -181,7 +204,7 @@ export class VerificationService {
       reference,
       sourceUrl,
       receiptSha256,
-      result: { receipt: storeReceipt(receipt), checks, cached } as unknown as Prisma.InputJsonValue,
+      result: { receipt: storeReceipt(receipt), checks, cached, parser: RECEIPT_PARSER_VERSION } as unknown as Prisma.InputJsonValue,
     });
   }
 
@@ -200,6 +223,7 @@ export class VerificationService {
       if (res.status >= 300) return { outcome: 'NOT_FOUND' }; // redirects are not followed: usually an error page
       const doc = await parseDocument(res);
       const data = await adapter.parse(doc, res);
+      data.date = saneReceiptDate(data.date);
       if (!isMeaningful(data)) return { outcome: 'NOT_FOUND' };
       return { outcome: 'FOUND', data, sha: sha256Hex(res.body) };
     } catch (e) {
@@ -216,8 +240,9 @@ export class VerificationService {
       where: { provider, status: { in: ['VERIFIED', 'MISMATCH'] }, createdAt: { gte: new Date(Date.now() - hours * 3_600_000) }, OR: or },
       orderBy: { createdAt: 'desc' },
     });
-    const stored = (row?.result as { receipt?: StoredReceipt } | null)?.receipt;
-    if (!row || !stored) return null;
+    const result = row?.result as { receipt?: StoredReceipt; parser?: number } | null;
+    const stored = result?.receipt;
+    if (!row || !stored || (result?.parser ?? 1) !== RECEIPT_PARSER_VERSION) return null;
     return { receipt: loadReceipt(stored), sourceUrl: row.sourceUrl, receiptSha256: row.receiptSha256 };
   }
 
@@ -303,9 +328,9 @@ export class VerificationService {
     } else {
       const account = tx.accountId ? await this.prisma.shopAccount.findUnique({ where: { id: tx.accountId } }) : null;
       const suffix = [account?.accountSuffix, tx.accountSuffix].find((s) => (s ?? '').replace(/\D/g, '').length >= 4) ?? null;
-      const phone = /^\+?\d{9,12}$/.test(tx.counterpartyAccount ?? '') ? tx.counterpartyAccount : null;
+      const phones = ADAPTER_BY_ID.get(verifier)?.info.requiresPhone ? await this.walletPhones(tx, account?.accountSuffix ?? null) : [];
       const r = await this.verify(
-        { provider: verifier, reference: tx.reference, receiptUrl: tx.receiptUrl, accountSuffix: suffix, phoneNumber: phone },
+        { provider: verifier, reference: tx.reference, receiptUrl: tx.receiptUrl, accountSuffix: suffix, phoneNumber: phones[0] ?? null, phoneCandidates: phones.slice(1) },
         {
           shopId: tx.shopId,
           transactionId: tx.id,
@@ -338,6 +363,32 @@ export class VerificationService {
     if (opts.thenFanout && !updated.fanoutAt) await this.jobs.fanout(tx.id);
     else await this.delivery.notifyUpdated(tx.id);
     return status;
+  }
+
+  /**
+   * Wallet receipts (CBE Birr) are keyed by a phone number. The payer's wallet comes first: for money
+   * IN that is the other party (from the SMS), for money OUT it is this wallet, whose number is the shop's
+   * wallet account or the capture phone owner's. Both sides are tried, because a transfer from a bank
+   * account into the wallet has no payer wallet at all.
+   */
+  private async walletPhones(
+    tx: { direction: 'CREDIT' | 'DEBIT'; counterpartyAccount: string | null; deviceId: string | null; shopId: string; provider: string },
+    accountNumber: string | null,
+  ): Promise<string[]> {
+    const other = localMobile(tx.counterpartyAccount);
+    const own: Array<string | null> = [localMobile(accountNumber)];
+    const shopWallets = await this.prisma.shopAccount.findMany({
+      where: { shopId: tx.shopId, provider: tx.provider, active: true, accountSuffix: { not: null } },
+      select: { accountSuffix: true },
+      take: 5,
+    });
+    own.push(...shopWallets.map((a) => localMobile(a.accountSuffix)));
+    if (tx.deviceId) {
+      const device = await this.prisma.device.findUnique({ where: { id: tx.deviceId }, select: { user: { select: { phone: true } } } });
+      own.push(localMobile(device?.user.phone));
+    }
+    const ordered = tx.direction === 'CREDIT' ? [other, ...own] : [...own, other];
+    return [...new Set(ordered.filter((p): p is string => !!p))];
   }
 
   // ---------------------------------------------------------------------------------------------

@@ -15,11 +15,17 @@ confirmation SMS. Gebi fetches the **official** record and cross-checks it. The 
    serve incomplete certificate chains, so they are fetched with `insecure` TLS on a pinned hostname.
    Plans are tried in order: a 404 tries the next host, and 401/403/429/5xx count as unreachable.
 4. **Parse**: HTML (label/value tables, `dt/dd`, span grids, "Label: value" text), PDF (unpdf) or JSON →
-   normalized `{amount, payer, receiver, accounts, date (EAT), reason, reference, status}`.
-5. **Check**: `STATUS_COMPLETED`, `AMOUNT_MATCH` (shop tolerance), `RECEIVER_ACCOUNT_MATCH` (last 4 digits vs
-   the shop's accounts), `DATE_WINDOW` (±36 h), `REFERENCE_UNUSED`. All pass → `VERIFIED`, otherwise `MISMATCH`.
+   normalized `{amount, payer, receiver, accounts, date (EAT), reason, reference, status}`. Only innermost
+   table cells count: receipts nest tables, and an outer cell holds every label and value of its inner table
+   (telebirr). The issuer's own registration details (VAT reg. date, TIN, P.O. box) never fill a field, and a
+   receipt date before 2015 or in the future is treated as unread.
+5. **Check**: `STATUS_COMPLETED` (only when the status wording is recognised: completed passes, failed /
+   reversed / pending fails, anything else is no check), `AMOUNT_MATCH` (shop tolerance),
+   `RECEIVER_ACCOUNT_MATCH` (money in only: last 4 digits vs the shop's accounts), `DATE_WINDOW` (±36 h),
+   `REFERENCE_UNUSED`. All pass → `VERIFIED`, otherwise `MISMATCH`.
 6. **Store**: a `Verification` row with masked accounts and the receipt SHA-256. Receipts the bank confirmed
-   are cached (default 24 h) and checks are re-run for each new context.
+   are cached (default 24 h) and checks are re-run for each new context. Cached receipts carry the reader
+   version (`RECEIPT_PARSER_VERSION`): after a reader fix, "Verify again" fetches the receipt anew.
 
 Outcomes: `VERIFIED`, `MISMATCH`, `NOT_FOUND`, `UNREACHABLE` (retried 3× with backoff for captured
 transactions), `UNSUPPORTED`, `SKIPPED`, `ERROR`.
@@ -34,7 +40,7 @@ transactions), `UNSUPPORTED`, `SKIPPED`, `ERROR`.
 | `dashen` | Dashen Bank | `receipts.dashenbanksc.com/receipt/{ref}`, then `receipt.dashensuperapp.com/receipt/{ref}` (PDF) | 16-char reference | Working |
 | `awash` | Awash Bank | `awashpay.awashbank.com:8225/-{token}` | Full SMS link | Working |
 | `zemen` | Zemen Bank | `share.zemenbank.com/{ft\|rt}/{token}/pdf` | SMS link or ref + 8 digits | Beta |
-| `cbebirr` | CBE Birr | `cbepay1.cbe.com.et/aureceipt?TID=…&PH=…` (PDF) | Transaction ID + payer phone | Beta |
+| `cbebirr` | CBE Birr | `cbepay1.cbe.com.et/aureceipt?TID=…&PH=…` (PDF) | Transaction ID + a wallet phone (tried in order: the SMS link's, the other party's, the shop's CBE Birr account, the capture phone owner's, the user checking it) | Beta |
 | `mpesa` | M-Pesa Ethiopia | `m-pesabusiness.safaricom.et/api/receipt/getReceipt?trxNo=…` (JSON with base64 PDF) | 10-char transaction no. | Ethiopian IPs only |
 | `siinqee` | Siinqee Bank | `receipts.siinqeebank.com:871/generate/{ref}` | Reference (case-sensitive) | Beta |
 | `abay` | Abay Bank | `abaymobile.com.et/info/{code}` | SMS link/code | Beta |

@@ -11,6 +11,12 @@ import {
   resolveShopSettings,
   ruleMatches,
   type ShareRule,
+  accessAllows,
+  isOpenPolicy,
+  memberAccess,
+  OPEN_SHARING_POLICY,
+  type SharingPolicy,
+  shopSettingsSchema,
 } from '../src/shops/shop-domain.ts';
 
 describe('money', () => {
@@ -121,5 +127,65 @@ describe('SMS template', () => {
     const s = resolveShopSettings({ escalation: { smsAfterSeconds: 90 } });
     expect(s.escalation.smsAfterSeconds).toBe(90);
     expect(s.escalation.emailAfterSeconds).toBe(DEFAULT_SHOP_SETTINGS.escalation.emailAfterSeconds);
+  });
+});
+
+describe('shop-wide sharing policy', () => {
+  const policy = (p: Partial<SharingPolicy>): SharingPolicy => ({ ...OPEN_SHARING_POLICY, ...p, fields: { ...OPEN_SHARING_POLICY.fields, ...(p.fields ?? {}) } });
+  const tx = (o: Partial<{ direction: 'CREDIT' | 'DEBIT'; amount: string; provider: string; spoof: boolean }> = {}) => ({
+    direction: 'CREDIT' as const,
+    amount: '500.00',
+    provider: 'telebirr',
+    accountId: null,
+    spoof: false,
+    ...o,
+  });
+
+  it('an open policy changes nothing (existing shops)', () => {
+    expect(resolveShopSettings({}).sharing).toEqual(OPEN_SHARING_POLICY);
+    expect(isOpenPolicy(OPEN_SHARING_POLICY)).toBe(true);
+    const staff = memberAccess('CASHIER', {}, OPEN_SHARING_POLICY);
+    expect(staff.rule).toEqual(DEFAULT_STAFF_RULE);
+    expect(memberAccess('MANAGER', {}, OPEN_SHARING_POLICY)).toMatchObject({ limit: null, fields: null });
+  });
+
+  it('is a ceiling: banks, amount band and fields narrow every non-owner', () => {
+    const p = policy({ providers: ['cbe', 'telebirr'], minAmount: '100.00', fields: { ...OPEN_SHARING_POLICY.fields, showBalance: false } });
+    const cashier = memberAccess('CASHIER', { fields: { showBalance: true } }, p);
+    expect(cashier.rule.providers).toEqual(['cbe', 'telebirr']);
+    expect(cashier.rule.minAmount).toBe('100.00');
+    expect(cashier.fields?.showBalance).toBe(false);
+    expect(accessAllows(cashier, tx())).toBe(true);
+    expect(accessAllows(cashier, tx({ provider: 'awashbank' }))).toBe(false);
+    expect(accessAllows(cashier, tx({ amount: '99.99' }))).toBe(false);
+
+    // A member's own narrower rule stays narrower; a disjoint bank list leaves nothing.
+    expect(memberAccess('CASHIER', { providers: ['cbe'], minAmount: '300' }, p).rule).toMatchObject({ providers: ['cbe'], minAmount: '300.00' });
+    expect(memberAccess('CASHIER', { providers: ['awashbank'] }, p).rule.enabled).toBe(false);
+  });
+
+  it('binds managers too, but never owners', () => {
+    const p = policy({ directions: ['CREDIT'], providers: ['cbe'], fields: { ...OPEN_SHARING_POLICY.fields, showBalance: false } });
+    const manager = memberAccess('MANAGER', {}, p);
+    expect(accessAllows(manager, tx({ provider: 'cbe' }))).toBe(true);
+    expect(accessAllows(manager, tx({ provider: 'telebirr' }))).toBe(false);
+    expect(accessAllows(manager, tx({ provider: 'cbe', direction: 'DEBIT' }))).toBe(false);
+    expect(accessAllows(manager, tx({ provider: 'cbe', spoof: true }))).toBe(true); // managers handle suspected fakes
+    expect(manager.fields?.showBalance).toBe(false);
+
+    const owner = memberAccess('OWNER', {}, p);
+    expect(owner).toMatchObject({ limit: null, fields: null });
+    expect(accessAllows(owner, tx({ provider: 'telebirr', direction: 'DEBIT' }))).toBe(true);
+  });
+
+  it('staff never see suspected fakes', () => {
+    expect(accessAllows(memberAccess('VIEWER', {}, OPEN_SHARING_POLICY), tx({ spoof: true }))).toBe(false);
+  });
+
+  it('validates the policy', () => {
+    expect(shopSettingsSchema.safeParse({ ...DEFAULT_SHOP_SETTINGS, sharing: policy({ minAmount: '500', maxAmount: '100' }) }).success).toBe(false);
+    expect(shopSettingsSchema.safeParse({ ...DEFAULT_SHOP_SETTINGS, sharing: policy({ directions: [] }) }).success).toBe(false);
+    const ok = shopSettingsSchema.safeParse({ ...DEFAULT_SHOP_SETTINGS, sharing: { ...policy({ providers: ['cbe'] }), minAmount: 50 } });
+    expect(ok.success && ok.data.sharing.minAmount).toBe('50.00');
   });
 });

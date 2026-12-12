@@ -1,10 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { isAllowedEndpoint } from '../src/delivery/push.service.ts';
 import { allOk, runChecks } from '../src/verification/checks.ts';
 import { amountOf, dateOf, extractFields, last4, parseHtml } from '../src/verification/extract.ts';
-import { ADAPTER_BY_ID, detectProvider, linkFor } from '../src/verification/providers.ts';
+import { ADAPTER_BY_ID, detectProvider, linkFor, parseTelebirrCells } from '../src/verification/providers.ts';
 import { emptyReceipt, type RequestPlan } from '../src/verification/types.ts';
-import { applyOverride, maskAccount } from '../src/verification/verification.service.ts';
+import { applyOverride, localMobile, maskAccount, saneReceiptDate } from '../src/verification/verification.service.ts';
 
 const plans = (id: string, input: Parameters<NonNullable<ReturnType<typeof ADAPTER_BY_ID.get>>['plan']>[0]) => {
   const r = ADAPTER_BY_ID.get(id)!.plan(input);
@@ -112,6 +113,91 @@ describe('fraud checks', () => {
   it('failed or reversed transfers never verify', () => {
     expect(allOk(runChecks({ ...receipt, status: 'Reversed' }, {}))).toBe(false);
     expect(allOk(runChecks({ ...receipt, status: 'Pending' }, {}))).toBe(false);
+  });
+});
+
+describe('telebirr receipt (real layout, nested tables)', () => {
+  // Redacted copy of a real receipt for an airtime purchase (names, numbers and reference replaced).
+  const html = readFileSync(new URL('./fixtures/receipts/telebirr-airtime.html', import.meta.url), 'utf8');
+
+  it('reads values, never labels, from the bilingual cells', async () => {
+    const doc = parseHtml(html);
+    const r = await ADAPTER_BY_ID.get('telebirr')!.parse(doc, { status: 200, contentType: 'text/html', body: Buffer.from(html), url: '' });
+    expect(r).toMatchObject({
+      payerName: 'ABEBE KEBEDE TESTER',
+      payerAccount: '2519****0000',
+      receiverName: 'Ethio telecom',
+      receiverAccount: '111222',
+      status: 'Completed',
+      reference: 'DLC4TEST01',
+      amount: '1.00',
+    });
+    expect(r.reason).toContain('airtime for 911000000');
+    expect(r.date?.toISOString()).toBe('2026-12-12T20:53:46.000Z'); // 23:53:46 EAT, not the 2003 VAT date
+  });
+
+  it('an airtime purchase (money out) verifies against its SMS', async () => {
+    const doc = parseHtml(html);
+    const r = await ADAPTER_BY_ID.get('telebirr')!.parse(doc, { status: 200, contentType: 'text/html', body: Buffer.from(html), url: '' });
+    const checks = runChecks(r, {
+      expectedAmount: '1.00',
+      direction: 'DEBIT',
+      shopAccountSuffixes: ['0911000000'],
+      occurredAt: new Date('2026-12-12T20:53:50Z'),
+      referenceUsedBy: null,
+    });
+    expect(checks.map((c) => c.name)).toEqual(['STATUS_COMPLETED', 'AMOUNT_MATCH', 'DATE_WINDOW', 'REFERENCE_UNUSED']);
+    expect(allOk(checks)).toBe(true);
+  });
+
+  it('a missing value reads as null, not as the next label', () => {
+    const r = parseTelebirrCells(['የከፋይ ስም/Payer Name', 'የከፋይ ቴሌብር ቁ./Payer telebirr no.', '2519****0000'], parseHtml('<p></p>'));
+    expect(r.payerName).toBeNull();
+    expect(r.payerAccount).toBe('2519****0000');
+  });
+
+  it('issuer registration details never fill transaction fields', () => {
+    const doc = parseHtml('<table><tr><td>VAT Reg. Date</td><td>01/01/2003</td></tr><tr><td>Payment date</td><td>12-12-2026 23:53:46</td></tr></table>');
+    expect(extractFields(doc).date?.toISOString()).toBe('2026-12-12T20:53:46.000Z');
+    expect(saneReceiptDate(new Date('2003-01-01T00:00:00Z'))).toBeNull();
+    expect(saneReceiptDate(new Date(Date.now() + 10 * 86_400_000))).toBeNull();
+    expect(saneReceiptDate(new Date('2026-12-12T20:53:46Z'))?.toISOString()).toBe('2026-12-12T20:53:46.000Z');
+  });
+});
+
+describe('CBE Birr receipts are keyed by a wallet phone', () => {
+  it('tries the link phone, then every candidate, in both prefixes', () => {
+    expect(plans('cbebirr', { reference: 'cfc5k4pnef', phoneNumber: '+251911000001', phoneCandidates: ['0911000001', '0922000002', '2519****1234'] })).toEqual([
+      'https://cbepay1.cbe.com.et/aureceipt?TID=CFC5K4PNEF&PH=251911000001',
+      'https://cbepay1.cbe.com.et/aureceipt?TID=CFC5K4PNEF&PH=0911000001',
+      'https://cbepay1.cbe.com.et/aureceipt?TID=CFC5K4PNEF&PH=251922000002',
+      'https://cbepay1.cbe.com.et/aureceipt?TID=CFC5K4PNEF&PH=0922000002',
+    ]);
+    expect(plans('cbebirr', { receiptUrl: 'https://cbepay1.cbe.com.et/aureceipt?TID=CFC5K4PNEF&PH=251933000003' })[0]).toBe(
+      'https://cbepay1.cbe.com.et/aureceipt?TID=CFC5K4PNEF&PH=251933000003',
+    );
+    expect(ADAPTER_BY_ID.get('cbebirr')!.plan({ reference: 'CFC5K4PNEF', phoneCandidates: ['1000123456789'] })).toHaveProperty('error');
+  });
+
+  it('normalizes Ethiopian mobile numbers', () => {
+    expect(localMobile('+251 911-000-001')).toBe('911000001');
+    expect(localMobile('0711000001')).toBe('711000001');
+    expect(localMobile('2519****1234')).toBeNull();
+    expect(localMobile('1000123456789')).toBeNull();
+  });
+});
+
+describe('status wording', () => {
+  const base = { ...emptyReceipt(), amount: '10.00' };
+  it('unknown status text is not evidence either way', () => {
+    expect(runChecks({ ...base, status: 'የከፋይ ስም/Payer Name' }, {}).map((c) => c.name)).not.toContain('STATUS_COMPLETED');
+    expect(allOk(runChecks({ ...base, status: 'Completed' }, {}))).toBe(true);
+    expect(allOk(runChecks({ ...base, status: 'Declined' }, {}))).toBe(false);
+  });
+  it('money out is never checked against the shop receiving account', () => {
+    const r = { ...base, receiverAccount: '****9999' };
+    expect(runChecks(r, { direction: 'DEBIT', shopAccountSuffixes: ['1111'] }).map((c) => c.name)).not.toContain('RECEIVER_ACCOUNT_MATCH');
+    expect(runChecks(r, { direction: 'CREDIT', shopAccountSuffixes: ['1111'] }).map((c) => c.name)).toContain('RECEIVER_ACCOUNT_MATCH');
   });
 });
 

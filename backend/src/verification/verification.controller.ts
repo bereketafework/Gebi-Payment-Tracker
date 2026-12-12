@@ -21,6 +21,9 @@ export const verifyRequestSchema = z
     phoneNumber: str(20),
     shopId: z.string().uuid().optional(),
     expectedAmount: zMoney.optional(),
+    /** A payment from the caller's own SMS (personal use): which way the money went, and when. */
+    direction: z.enum(['CREDIT', 'DEBIT']).optional(),
+    occurredAt: z.coerce.date().optional(),
   })
   .refine((b) => b.reference || b.receiptUrl || b.qrData, 'reference, receiptUrl or qrData is required');
 
@@ -42,13 +45,15 @@ export class VerificationController {
   @HttpCode(200)
   async verify(@CurrentUser() u: AuthUser, @Body(zBody(verifyRequestSchema)) body: z.infer<typeof verifyRequestSchema>) {
     if (body.shopId) await this.access.requireMember(body.shopId, u.id);
-    const { shopId, expectedAmount, ...input } = body;
+    const { shopId, expectedAmount, direction, occurredAt, ...input } = body;
     if (!input.provider && !input.receiptUrl && !input.qrData) throw badRequest('provider is required when only a reference is given');
     return this.verification.verify(input, {
       requestedById: u.id,
       shopId: shopId ?? null,
       expectedAmount: expectedAmount ?? null,
-      direction: shopId ? 'CREDIT' : null,
+      // A customer's receipt shown at a shop is money in; the caller states it for their own payments.
+      direction: direction ?? (shopId ? 'CREDIT' : null),
+      occurredAt: occurredAt ?? null,
     });
   }
 

@@ -46,6 +46,7 @@ import et.gebi.app.data.remote.VerificationProvider
 import et.gebi.app.data.remote.VerificationResult
 import et.gebi.app.data.repo.VerificationRepository
 import et.gebi.app.ui.components.ChoiceField
+import et.gebi.app.ui.components.checkLabel
 import et.gebi.app.ui.components.ErrorBanner
 import et.gebi.app.ui.components.InfoRow
 import et.gebi.app.ui.components.LoadingButton
@@ -198,7 +199,7 @@ private fun ResultCard(r: VerificationResult) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(if (check.ok) Icons.Filled.CheckCircle else Icons.Filled.Close, null, tint = if (check.ok) c.success else c.danger)
                         Spacer(Modifier.width(8.dp))
-                        Text(check.name.replace('_', ' ') + (check.detail?.let { " — $it" } ?: ""), style = MaterialTheme.typography.bodySmall)
+                        Text(checkLabel(check.name) + (check.detail?.let { " — $it" } ?: ""), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }

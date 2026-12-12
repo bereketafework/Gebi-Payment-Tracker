@@ -9,13 +9,7 @@ import { ExpectedPaymentsService } from '../expected/expected-payments.service.t
 import { JobsService } from '../jobs/jobs.service.ts';
 import { RulesService } from '../rules/rules.service.ts';
 import { isManager, ShopAccessService } from '../shops/shop-access.service.ts';
-import {
-  DEFAULT_OWNER_RULE,
-  DEFAULT_STAFF_RULE,
-  resolveShareRule,
-  resolveShopSettings,
-  ShareRule,
-} from '../shops/shop-domain.ts';
+import { accessAllows, MemberAccess, memberAccess, resolveShopSettings } from '../shops/shop-domain.ts';
 import { IngestInput, ingestSchema, ListQuery } from './ingest.schema.ts';
 import { toTransactionView, TransactionView } from './transaction-view.ts';
 import type { z } from 'zod';
@@ -193,11 +187,11 @@ export class TransactionsService {
   // ---------------------------------------------------------------------------------------------
   async list(shopId: string, userId: string, q: ListQuery) {
     const member = await this.access.requireMember(shopId, userId);
-    const shop = await this.prisma.shop.findUniqueOrThrow({ where: { id: shopId }, select: { name: true } });
-    const rule = this.memberRule(member.role, member.rule);
-    const where: Prisma.TransactionWhereInput = { AND: [{ shopId }, ...this.visibilityFilter(member.role, rule), ...this.queryFilter(q)] };
+    const shop = await this.prisma.shop.findUniqueOrThrow({ where: { id: shopId }, select: { name: true, settings: true } });
+    const access = this.memberAccess(member.role, member.rule, shop.settings);
+    const where: Prisma.TransactionWhereInput = { AND: [{ shopId }, ...this.visibilityFilter(access), ...this.queryFilter(q)] };
     const items = await this.page(where, q.cursor, q.limit);
-    const views = await this.decorate(items, { role: member.role, rule, shopName: shop.name });
+    const views = await this.decorate(items, { access, shopName: shop.name });
     return { items: views, nextCursor: items.length === q.limit ? views[views.length - 1]?.cursor ?? null : null };
   }
 
@@ -205,10 +199,10 @@ export class TransactionsService {
     const member = await this.access.requireMember(shopId, userId);
     const tx = await this.prisma.transaction.findFirst({ where: { id, shopId } });
     if (!tx) throw notFound('Transaction');
-    const rule = this.memberRule(member.role, member.rule);
-    if (!this.visible(member.role, rule, tx)) throw notFound('Transaction');
-    const shop = await this.prisma.shop.findUniqueOrThrow({ where: { id: shopId }, select: { name: true } });
-    const [view] = await this.decorate([tx], { role: member.role, rule, shopName: shop.name });
+    const shop = await this.prisma.shop.findUniqueOrThrow({ where: { id: shopId }, select: { name: true, settings: true } });
+    const access = this.memberAccess(member.role, member.rule, shop.settings);
+    if (!this.visible(access, tx)) throw notFound('Transaction');
+    const [view] = await this.decorate([tx], { access, shopName: shop.name });
     if (!isManager(member.role)) return view;
     const deliveries = await this.prisma.delivery.findMany({
       where: { transactionId: tx.id },
@@ -249,27 +243,28 @@ export class TransactionsService {
   async feed(userId: string, cursor: string | undefined, limit: number) {
     const memberships = await this.prisma.shopMember.findMany({
       where: { userId, status: 'ACTIVE', shop: { deletedAt: null } },
-      include: { shop: { select: { id: true, name: true } } },
+      include: { shop: { select: { id: true, name: true, settings: true } } },
     });
     if (memberships.length === 0) return { items: [], nextCursor: null };
-    const ors: Prisma.TransactionWhereInput[] = memberships.map((m) => ({
-      AND: [{ shopId: m.shopId }, ...this.visibilityFilter(m.role, this.memberRule(m.role, m.rule))],
+    const byShop = new Map(memberships.map((m) => [m.shopId, { m, access: this.memberAccess(m.role, m.rule, m.shop.settings) }]));
+    const ors: Prisma.TransactionWhereInput[] = [...byShop.values()].map(({ m, access }) => ({
+      AND: [{ shopId: m.shopId }, ...this.visibilityFilter(access)],
     }));
     const items = await this.page({ OR: ors }, cursor, limit);
-    const byShop = new Map(memberships.map((m) => [m.shopId, m]));
     const views: TransactionView[] = [];
     for (const tx of items) {
-      const m = byShop.get(tx.shopId)!;
-      views.push(...(await this.decorate([tx], { role: m.role, rule: this.memberRule(m.role, m.rule), shopName: m.shop.name })));
+      const { m, access } = byShop.get(tx.shopId)!;
+      views.push(...(await this.decorate([tx], { access, shopName: m.shop.name })));
     }
     return { items: views, nextCursor: items.length === limit ? views[views.length - 1]?.cursor ?? null : null };
   }
 
   async stats(shopId: string, userId: string, from: Date, to: Date) {
     const member = await this.access.requireMember(shopId, userId);
-    const rule = this.memberRule(member.role, member.rule);
+    const shop = await this.prisma.shop.findUniqueOrThrow({ where: { id: shopId }, select: { settings: true } });
+    const access = this.memberAccess(member.role, member.rule, shop.settings);
     const where: Prisma.TransactionWhereInput = {
-      AND: [{ shopId, occurredAt: { gte: from, lt: to } }, ...this.visibilityFilter(member.role, rule)],
+      AND: [{ shopId, occurredAt: { gte: from, lt: to } }, ...this.visibilityFilter(access)],
     };
     const [byDir, byProvider, byStatus, rows] = await Promise.all([
       this.prisma.transaction.groupBy({ by: ['direction'], where, _sum: { amount: true }, _count: true }),
@@ -300,18 +295,19 @@ export class TransactionsService {
   // ---------------------------------------------------------------------------------------------
   // helpers
   // ---------------------------------------------------------------------------------------------
-  memberRule(role: Role, stored: unknown): ShareRule {
-    return resolveShareRule(stored, isManager(role) ? DEFAULT_OWNER_RULE : DEFAULT_STAFF_RULE);
+  /** The member's own rule narrowed by the shop's sharing policy (owners are exempt). */
+  memberAccess(role: Role, storedRule: unknown, shopSettings: unknown): MemberAccess {
+    return memberAccess(role, storedRule, resolveShopSettings(shopSettings).sharing);
   }
 
-  /** Managers see everything; staff see what their rule allows, never spoof-suspect items. */
-  visibilityFilter(role: Role, rule: ShareRule): Prisma.TransactionWhereInput[] {
-    if (isManager(role)) return [];
+  /** Owners see everything; managers what the shop policy allows; staff their rule within it, never spoof-suspect items. */
+  visibilityFilter(access: MemberAccess): Prisma.TransactionWhereInput[] {
+    const f: Prisma.TransactionWhereInput[] = [];
+    if (access.hideSpoof) f.push({ NOT: { flags: { has: 'SPOOF_SUSPECT' } } });
+    const rule = access.limit;
+    if (!rule) return f;
     if (!rule.enabled) return [{ id: { equals: '00000000-0000-0000-0000-000000000000' } }];
-    const f: Prisma.TransactionWhereInput[] = [
-      { direction: { in: rule.directions } },
-      { NOT: { flags: { has: 'SPOOF_SUSPECT' } } },
-    ];
+    f.push({ direction: { in: rule.directions } });
     if (rule.minAmount) f.push({ amount: { gte: rule.minAmount } });
     if (rule.maxAmount) f.push({ amount: { lte: rule.maxAmount } });
     if (rule.providers.length) f.push({ provider: { in: rule.providers } });
@@ -319,14 +315,14 @@ export class TransactionsService {
     return f;
   }
 
-  visible(role: Role, rule: ShareRule, tx: Transaction): boolean {
-    if (isManager(role)) return true;
-    if (!rule.enabled || tx.flags.includes('SPOOF_SUSPECT') || !rule.directions.includes(tx.direction)) return false;
-    if (rule.minAmount && tx.amount.lt(rule.minAmount)) return false;
-    if (rule.maxAmount && tx.amount.gt(rule.maxAmount)) return false;
-    if (rule.providers.length && !rule.providers.includes(tx.provider)) return false;
-    if (rule.accountIds.length && (!tx.accountId || !rule.accountIds.includes(tx.accountId))) return false;
-    return true;
+  visible(access: MemberAccess, tx: Transaction): boolean {
+    return accessAllows(access, {
+      direction: tx.direction,
+      amount: tx.amount.toFixed(2),
+      provider: tx.provider,
+      accountId: tx.accountId,
+      spoof: tx.flags.includes('SPOOF_SUSPECT'),
+    });
   }
 
   private queryFilter(q: ListQuery): Prisma.TransactionWhereInput[] {
@@ -362,7 +358,7 @@ export class TransactionsService {
     });
   }
 
-  async decorate(txs: Transaction[], ctx: { role: Role; rule: ShareRule; shopName: string }): Promise<TransactionView[]> {
+  async decorate(txs: Transaction[], ctx: { access: MemberAccess; shopName: string }): Promise<TransactionView[]> {
     const deviceIds = [...new Set(txs.map((t) => t.deviceId).filter((x): x is string => !!x))];
     const devices = deviceIds.length
       ? await this.prisma.device.findMany({ where: { id: { in: deviceIds } }, select: { id: true, name: true, model: true } })
@@ -370,8 +366,8 @@ export class TransactionsService {
     const names = new Map(devices.map((d) => [d.id, d.name ?? d.model]));
     return txs.map((tx) =>
       toTransactionView(tx, {
-        role: ctx.role,
-        fields: isManager(ctx.role) ? null : ctx.rule.fields,
+        role: ctx.access.role as Role,
+        fields: ctx.access.fields,
         shopName: ctx.shopName,
         providerShort: this.rules.provider(tx.provider)?.shortName,
         deviceName: tx.deviceId ? names.get(tx.deviceId) : null,
@@ -381,8 +377,8 @@ export class TransactionsService {
 
   async viewFor(tx: Transaction, userId: string) {
     const member = await this.access.requireMember(tx.shopId, userId);
-    const shop = await this.prisma.shop.findUniqueOrThrow({ where: { id: tx.shopId }, select: { name: true } });
-    const [view] = await this.decorate([tx], { role: member.role, rule: this.memberRule(member.role, member.rule), shopName: shop.name });
+    const shop = await this.prisma.shop.findUniqueOrThrow({ where: { id: tx.shopId }, select: { name: true, settings: true } });
+    const [view] = await this.decorate([tx], { access: this.memberAccess(member.role, member.rule, shop.settings), shopName: shop.name });
     return view;
   }
 

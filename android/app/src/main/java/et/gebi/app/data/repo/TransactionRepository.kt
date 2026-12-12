@@ -11,6 +11,7 @@ import et.gebi.app.data.remote.ApiClient
 import et.gebi.app.data.remote.ManualTransactionRequest
 import et.gebi.app.data.remote.Page
 import et.gebi.app.data.remote.TransactionView
+import et.gebi.app.data.remote.VerificationResult
 import et.gebi.app.data.remote.VerificationSummary
 import et.gebi.app.work.WorkScheduler
 import kotlinx.coroutines.flow.Flow
@@ -207,6 +208,39 @@ class TransactionRepository @Inject constructor(
     }
 
     suspend fun markSeenLocal(id: Long) = dao.markSeen(id)
+
+    /**
+     * The user has the feed in front of them: every listed payment counts as seen. Shared payments get one
+     * batched SEEN ack, which also stops the server's SMS/email escalation for them.
+     */
+    suspend fun markAllSeen() {
+        val unseen = dao.unseen()
+        if (unseen.isEmpty()) return
+        dao.markSeen(unseen.map { it.id })
+        val acks = unseen
+            .filter { it.origin == TransactionEntity.ORIGIN_REMOTE && it.serverId != null }
+            .map { AckItem(deliveryId = it.deliveryId, transactionId = if (it.deliveryId == null) it.serverId else null, state = "SEEN", channel = "REALTIME") }
+        for (batch in acks.chunked(100)) {
+            if (api.callUnit { ack(AckRequest(batch)) }.isFailure) {
+                batch.forEach { db.pendingAckDao().insert(PendingAckEntity(deliveryId = it.deliveryId, transactionId = it.transactionId, state = it.state, channel = it.channel)) }
+                scheduler.flushAcks()
+            }
+        }
+    }
+
+    /** Stores the bank's answer for a payment checked from this phone (not shared with a shop). */
+    suspend fun saveLocalVerification(id: Long, result: VerificationResult) {
+        val summary = VerificationSummary(
+            status = result.status,
+            checkedAt = result.createdAt,
+            payerName = result.payerName,
+            receiverName = result.receiverName,
+            verifiedAmount = result.amount,
+            sourceUrl = result.sourceUrl,
+            checks = result.checks
+        )
+        dao.setVerification(id, result.status, json.encodeToString(VerificationSummary.serializer(), summary))
+    }
 
     /** Marks a transaction opened by the user: local seen flag + SEEN ack over HTTP. */
     suspend fun markSeen(e: TransactionEntity) {

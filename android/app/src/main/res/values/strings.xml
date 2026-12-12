@@ -388,4 +388,44 @@
     <string name="notif_update_title">Gebi update available</string>
     <string name="notif_update_text">Version %1$s is ready to install</string>
     <string name="worker_processing">Processing payment SMS…</string>
+    <!-- Airtime, sharing, verifying payments from this phone -->
+    <string name="airtime">Airtime</string>
+    <string name="airtime_for">Airtime for %1$s</string>
+    <string name="d_airtime_for">Airtime for</string>
+    <string name="share">Share</string>
+    <string name="share_title">Share this payment</string>
+    <string name="share_received">Payment received</string>
+    <string name="share_sent">Payment sent</string>
+    <string name="share_airtime">Airtime bought</string>
+    <string name="share_verified">Verified with the bank</string>
+    <string name="share_footer">shared from Gebi</string>
+    <string name="d_verify_here">Verify with the bank</string>
+    <string name="d_verify_here_hint">This payment stayed on your phone. Gebi can still ask the bank for its official record (the payment itself is not shared with any shop).</string>
+    <string name="check_status">The bank shows it completed</string>
+    <string name="check_amount">Amount matches</string>
+    <string name="check_receiver">Paid into this shop\'s account</string>
+    <string name="check_date">Date matches</string>
+    <string name="check_reference">Receipt not used before</string>
+
+    <!-- Shop-wide sharing rules -->
+    <string name="pol_title">Rules for everyone in this shop</string>
+    <string name="pol_intro">A limit on what every member except owners can see and be told, managers included. Each member\'s own rule can only narrow it further.</string>
+    <string name="pol_owner_only">Only an owner can change these rules.</string>
+    <string name="pol_money_in">Share money received</string>
+    <string name="pol_money_out">Share money sent</string>
+    <string name="pol_min">Minimum amount (empty = none)</string>
+    <string name="pol_max">Maximum amount (empty = none)</string>
+    <string name="pol_only_some">Only some banks and wallets</string>
+    <string name="pol_only_some_on">Members see only the ticked banks; the rest stay with owners.</string>
+    <string name="pol_only_some_off">Payments from every bank and wallet can be shared.</string>
+    <string name="pol_details">Details members may see</string>
+    <string name="pol_show_balance">Account balance</string>
+    <string name="pol_show_counterparty">Payer / payee name</string>
+    <string name="pol_show_reference">Transaction reference</string>
+    <string name="pol_show_reason">Payment reason</string>
+    <string name="pol_show_account">Account numbers</string>
+    <string name="pol_show_fee">Fees</string>
+    <string name="pol_err_direction">Share money received, sent, or both</string>
+    <string name="pol_err_banks">Tick at least one bank, or share all banks</string>
+    <string name="pol_err_range">The minimum must not be above the maximum</string>
 </resources>

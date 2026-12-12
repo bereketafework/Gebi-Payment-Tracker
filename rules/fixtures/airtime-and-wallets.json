@@ -1,0 +1,87 @@
+[
+  {
+    "id": "telebirr-real-airtime-purchase",
+    "sender": "127",
+    "body": "Dear Name \nYou have recharged ETB 1.00 airtime for 911000000 on 12/12/2026 23:53:46. Your transaction number is DLC4TEST01. Your current  balance is  ETB 331.93. To download your payment information please click this link: https://transactioninfo.ethiotelecom.et/receipt/DLC4TEST01\nFor any support and information related to telebirr service\nSend SMS to 126 or Contact us via\nTelegram: https://t.me/telebirr \nFacebook: https://facebook.com/telebirr or\nVisit our website :https://www.ethiotelecom.et/telebirr/  \nThank you for using telebirr\nEthio telecom",
+    "expect": {
+      "provider": "telebirr",
+      "direction": "DEBIT",
+      "type": "AIRTIME",
+      "amount": "1.00",
+      "counterparty": "911000000",
+      "counterpartyAccount": "911000000",
+      "reference": "DLC4TEST01",
+      "balance": "331.93",
+      "receiptUrl": "https://transactioninfo.ethiotelecom.et/receipt/DLC4TEST01",
+      "matchedBy": "PATTERN"
+    }
+  },
+  {
+    "id": "cbebirr-real-credit-from-own-cbe-account",
+    "sender": "CBEBirr",
+    "body": "Dear NAME, your CBE Birr account has been credited with 1.00Br. \nfrom ABEBE KEBEDE TESTER on 13/12/26 00:06,Txn ID DLD11TEST0F. Your balance is 4.80Br. Thank you!",
+    "expect": {
+      "provider": "cbebirr",
+      "direction": "CREDIT",
+      "amount": "1.00",
+      "counterparty": "ABEBE KEBEDE TESTER",
+      "counterpartyAccount": null,
+      "reference": "DLD11TEST0F",
+      "balance": "4.80",
+      "matchedBy": "PATTERN"
+    }
+  },
+  {
+    "id": "telebirr-airtime-bought-for-other-number",
+    "sender": "telebirr",
+    "body": "Dear Name You have bought ETB 25.00 airtime for 0922000000 on 01/12/2026 09:10:11. Your transaction number is DLC4TEST02. Your current balance is ETB 100.00. Thank you for using telebirr Ethio telecom",
+    "expect": {
+      "provider": "telebirr",
+      "direction": "DEBIT",
+      "type": "AIRTIME",
+      "amount": "25.00",
+      "counterparty": "0922000000",
+      "reference": "DLC4TEST02",
+      "balance": "100.00"
+    }
+  },
+  {
+    "id": "airtime-received-is-not-money",
+    "sender": "127",
+    "body": "Dear Customer, You have received ETB 10.00 airtime from 251911000001 on 12/12/2026 23:53:46. Thank you for using telebirr",
+    "expect": null
+  },
+  {
+    "id": "airtime-recharge-notice-is-not-money",
+    "sender": "Ethio telecom",
+    "body": "Dear Customer, your account has been recharged with 10.00 Birr. Your balance is 12.50 Birr. Ethio telecom",
+    "expect": null
+  },
+  {
+    "id": "cbebirr-credit-from-cbe-with-receipt-link",
+    "sender": "CBEBirr",
+    "body": "Dear Customer, you have received 1,000.00 Br. from Commercial Bank of Ethiopia on 12/12/2026 10:15, TID: CFC5K4TEST. Your balance is 1,250.00 Br. Receipt: https://cbepay1.cbe.com.et/aureceipt?TID=CFC5K4TEST&PH=251911000001",
+    "expect": {
+      "provider": "cbebirr",
+      "direction": "CREDIT",
+      "amount": "1000.00",
+      "counterparty": "Commercial Bank of Ethiopia",
+      "reference": "CFC5K4TEST",
+      "balance": "1250.00",
+      "receiptUrl": "https://cbepay1.cbe.com.et/aureceipt?TID=CFC5K4TEST&PH=251911000001"
+    }
+  },
+  {
+    "id": "cbebirr-debit-to-phone",
+    "sender": "CBEBirr",
+    "body": "You have sent 300.00 Br. to ABEBE KEBEDE (0911000002) on 12/12/2026 11:00, Txn ID CFC5K4TES2. Your balance is 950.00 Br.",
+    "expect": {
+      "provider": "cbebirr",
+      "direction": "DEBIT",
+      "amount": "300.00",
+      "counterpartyAccount": "0911000002",
+      "reference": "CFC5K4TES2",
+      "balance": "950.00"
+    }
+  }
+]

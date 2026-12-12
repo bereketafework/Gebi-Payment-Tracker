@@ -10,6 +10,7 @@ import { PageSpinner, Spinner } from '../components/ui/Spinner';
 import { EmptyState, ErrorState, InlineError } from '../components/ui/States';
 import { useT } from '../i18n';
 import { canManage, useCurrentShop } from '../hooks/useShops';
+import { describePolicy, isOpenPolicy } from '../lib/sharing-policy';
 import { accountsApi, authApi, membersApi } from '../lib/api/endpoints';
 import { ROLES, type Member, type PublicUser, type Role, type ShareRule } from '../lib/api/types';
 import { qk, queryClient } from '../lib/query-client';
@@ -271,6 +272,7 @@ export function MembersPage() {
             accounts={accounts.data ?? []}
             smsTemplate={shop.settings.smsTemplate}
             memberName={editing.user.fullName}
+            policyNote={editing.role !== 'OWNER' && !isOpenPolicy(shop.settings.sharing) ? describePolicy(shop.settings.sharing) : null}
             saving={saveRule.isPending}
             error={saveRule.error}
             onSave={(rule) => saveRule.mutate({ id: editing.id, rule })}

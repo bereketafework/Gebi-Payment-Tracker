@@ -108,6 +108,16 @@ interface TransactionDao {
     @Query("UPDATE transactions SET seen = 1 WHERE id = :id")
     suspend fun markSeen(id: Long)
 
+    @Query("SELECT * FROM transactions WHERE seen = 0")
+    suspend fun unseen(): List<TransactionEntity>
+
+    @Query("UPDATE transactions SET seen = 1 WHERE id IN (:ids)")
+    suspend fun markSeen(ids: List<Long>)
+
+    /** Result of verifying a payment that never went to a shop (checked from this phone). */
+    @Query("UPDATE transactions SET verificationStatus = :status, verificationJson = :json, updatedAtMillis = :now WHERE id = :id")
+    suspend fun setVerification(id: Long, status: String, json: String?, now: Long = System.currentTimeMillis())
+
     /** Mirrors the server dedupe key `ref:{provider}:{direction}:{reference}` (reference compared as parsed). */
     @Query("SELECT COUNT(*) FROM transactions WHERE shopId = :shopId AND providerKey = :providerKey AND direction = :direction AND reference = :reference")
     suspend fun countReference(shopId: String, providerKey: String, direction: String, reference: String): Int

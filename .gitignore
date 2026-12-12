@@ -22,6 +22,7 @@ infra/backups/
 infra/downloads/
 infra/.deployed-version
 infra/.published-apk
+infra/.published-test-apk
 
 # IDE / OS
 .idea/

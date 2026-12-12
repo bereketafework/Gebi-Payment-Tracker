@@ -3,13 +3,15 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { Button } from '../components/ui/Button';
 import { Card, CardBody, CardHeader, PageHeader } from '../components/ui/Card';
-import { Input, Select, Switch, Textarea } from '../components/ui/Field';
+import { Checkbox, Input, Select, Switch, Textarea } from '../components/ui/Field';
 import { PageSpinner } from '../components/ui/Spinner';
 import { EmptyState, InlineError } from '../components/ui/States';
 import { useT } from '../i18n';
 import { canManage, isOwner, useCurrentShop } from '../hooks/useShops';
 import { shopsApi } from '../lib/api/endpoints';
-import { SMS_FALLBACK_MODES, type Shop, type ShopSettings, type SmsFallbackMode } from '../lib/api/types';
+import { DIRECTIONS, SMS_FALLBACK_MODES, type Shop, type ShareRuleFields, type ShopSettings, type SmsFallbackMode } from '../lib/api/types';
+import { KNOWN_PROVIDERS } from '../lib/providers';
+import { describePolicy, draftToPolicy, policyToDraft, type SharingPolicyDraft } from '../lib/sharing-policy';
 import { parseMoneyInput } from '../lib/money';
 import { qk, queryClient } from '../lib/query-client';
 import { DEFAULT_SMS_TEMPLATE, renderSmsTemplate, SAMPLE_TEMPLATE_INPUT, SMS_PLACEHOLDERS, smsSegments } from '../lib/sms-template';
@@ -41,7 +43,17 @@ interface FormState {
   lateCaptureMinutes: string;
   rejectNumericSenders: boolean;
   flagDuplicateReference: boolean;
+  policy: SharingPolicyDraft;
 }
+
+const POLICY_FIELDS: { key: keyof ShareRuleFields; label: string; description: string }[] = [
+  { key: 'showBalance', label: 'Account balance', description: 'The balance after each payment. Usually private to owners.' },
+  { key: 'showCounterparty', label: 'Payer / payee name', description: 'Who sent or received the money.' },
+  { key: 'showReference', label: 'Transaction reference', description: 'Needed to look a payment up with the bank.' },
+  { key: 'showReason', label: 'Payment reason', description: 'The note the payer typed, if any.' },
+  { key: 'showAccount', label: 'Account numbers', description: 'Masked account numbers of the other party.' },
+  { key: 'showFee', label: 'Fees', description: 'Service charges taken by the bank.' },
+];
 
 function fromShop(shop: Shop): FormState {
   const s = shop.settings;
@@ -62,12 +74,13 @@ function fromShop(shop: Shop): FormState {
     lateCaptureMinutes: String(s.capture.lateCaptureMinutes),
     rejectNumericSenders: s.fraud.rejectNumericSenders,
     flagDuplicateReference: s.fraud.flagDuplicateReference,
+    policy: policyToDraft(s.sharing),
   };
 }
 
 const int = (v: string) => (/^\d+$/.test(v.trim()) ? Number(v.trim()) : Number.NaN);
 
-function toSettings(f: FormState): ShopSettings {
+function toSettings(f: FormState): Omit<ShopSettings, 'sharing'> {
   return {
     timezone: 'Africa/Addis_Ababa',
     currency: 'ETB',
@@ -108,8 +121,9 @@ function SettingsForm({ shop }: { shop: Shop }) {
   const [f, setF] = useState<FormState>(() => fromShop(shop));
   const [errors, setErrors] = useState<Record<string, string>>({});
 
+  const owner = isOwner(shop.myRole);
   const save = useMutation({
-    mutationFn: (body: { name: string; description: string; settings: ShopSettings }) => shopsApi.update(shop.id, body),
+    mutationFn: (body: { name: string; description: string; settings: Partial<ShopSettings> }) => shopsApi.update(shop.id, body),
     onSuccess: (updated) => {
       queryClient.setQueryData<Shop[]>(qk.shops, (old) => old?.map((s) => (s.id === updated.id ? { ...s, ...updated } : s)));
       void queryClient.invalidateQueries({ queryKey: qk.shops });
@@ -130,16 +144,26 @@ function SettingsForm({ shop }: { shop: Shop }) {
     const settings = toSettings(f);
     const errs = validateShopSettings(settings);
     if (!f.name.trim()) errs.name = 'Shop name is required';
+    // Only owners send the shop-wide rule (the server refuses it from managers).
+    const policy = owner ? draftToPolicy(f.policy) : null;
+    if (policy) Object.assign(errs, policy.errors);
     setErrors(errs);
     if (Object.keys(errs).length) {
       toast.warning('Please fix the highlighted fields');
       return;
     }
-    save.mutate({ name: f.name.trim(), description: f.description.trim(), settings });
+    save.mutate({
+      name: f.name.trim(),
+      description: f.description.trim(),
+      settings: policy?.value ? { ...settings, sharing: policy.value } : settings,
+    });
   }
 
   const preview = renderSmsTemplate(f.smsTemplate, { ...SAMPLE_TEMPLATE_INPUT, shopName: f.name || shop.name });
   const seg = smsSegments(preview);
+  const setPolicy = (patch: Partial<SharingPolicyDraft>) => setF({ ...f, policy: { ...f.policy, ...patch } });
+  const toggleIn = <T,>(list: T[], value: T, on: boolean) => (on ? [...new Set([...list, value])] : list.filter((v) => v !== value));
+  const draftPolicy = draftToPolicy(f.policy).value;
 
   return (
     <form className="space-y-6" onSubmit={submit} noValidate>
@@ -150,6 +174,87 @@ function SettingsForm({ shop }: { shop: Shop }) {
           <Input label="Time zone" value="Africa/Addis_Ababa (EAT, UTC+3)" disabled />
           <Input label="Currency" value="ETB" disabled />
         </div>
+      </Section>
+
+      <Section
+        title="Rules for everyone in this shop"
+        subtitle="A limit on what every member except owners can see and be told, managers included. Each member's own rule can only narrow it further."
+      >
+        <p className="rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+          {describePolicy(draftPolicy ?? undefined)}
+        </p>
+        {!owner && <p className="text-sm text-slate-500">Only an owner can change these rules.</p>}
+        <fieldset disabled={!owner} className="space-y-4 disabled:opacity-60">
+          <div>
+            <p className="text-sm font-medium text-slate-800 dark:text-slate-100">Payments members may see</p>
+            <div className="mt-2 flex flex-wrap gap-4">
+              {DIRECTIONS.map((d) => (
+                <Checkbox
+                  key={d}
+                  label={t(`dir.${d}`)}
+                  checked={f.policy.directions.includes(d)}
+                  onChange={(on) => setPolicy({ directions: toggleIn(f.policy.directions, d, on) })}
+                />
+              ))}
+            </div>
+            {errors['sharing.directions'] && <p className="mt-1 text-xs text-red-600">{errors['sharing.directions']}</p>}
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input
+              label="Minimum amount"
+              inputMode="decimal"
+              placeholder="No minimum"
+              value={f.policy.minAmount}
+              error={errors['sharing.minAmount']}
+              hint="Smaller payments are visible to owners only."
+              onChange={(e) => setPolicy({ minAmount: e.target.value })}
+            />
+            <Input
+              label="Maximum amount"
+              inputMode="decimal"
+              placeholder="No maximum"
+              value={f.policy.maxAmount}
+              error={errors['sharing.maxAmount']}
+              hint="Larger payments are visible to owners only."
+              onChange={(e) => setPolicy({ maxAmount: e.target.value })}
+            />
+          </div>
+          <div>
+            <Switch
+              checked={f.policy.onlySomeBanks}
+              onChange={(on) => setPolicy({ onlySomeBanks: on, providers: on ? f.policy.providers : [] })}
+              label="Only some banks and wallets"
+              description={f.policy.onlySomeBanks ? 'Members see only the ticked banks; the rest stay with owners.' : 'Payments from every bank and wallet can be shared.'}
+            />
+            {f.policy.onlySomeBanks && (
+              <div className="mt-2 grid max-h-48 grid-cols-2 gap-2 overflow-y-auto rounded-lg p-3 ring-1 ring-slate-200 sm:grid-cols-3 dark:ring-slate-700">
+                {KNOWN_PROVIDERS.map((p) => (
+                  <Checkbox
+                    key={p.key}
+                    label={p.shortName}
+                    checked={f.policy.providers.includes(p.key)}
+                    onChange={(on) => setPolicy({ providers: toggleIn(f.policy.providers, p.key, on) })}
+                  />
+                ))}
+              </div>
+            )}
+            {errors['sharing.providers'] && <p className="mt-1 text-xs text-red-600">{errors['sharing.providers']}</p>}
+          </div>
+          <div>
+            <p className="text-sm font-medium text-slate-800 dark:text-slate-100">Details members may see</p>
+            <div className="grid gap-x-6 sm:grid-cols-2">
+              {POLICY_FIELDS.map((x) => (
+                <Switch
+                  key={x.key}
+                  checked={f.policy.fields[x.key]}
+                  onChange={(on) => setPolicy({ fields: { ...f.policy.fields, [x.key]: on } })}
+                  label={x.label}
+                  description={x.description}
+                />
+              ))}
+            </div>
+          </div>
+        </fieldset>
       </Section>
 
       <Section title="Notification escalation" subtitle="Live and push go out instantly. If nobody confirms receipt, Gebi escalates.">

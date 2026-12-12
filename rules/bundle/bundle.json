@@ -1,10 +1,15 @@
 {
   "schemaVersion": 3,
-  "patternVersion": 3,
+  "patternVersion": 4,
   "minAppVersion": 1,
   "otpExcludePatterns": [
     {
       "source": "\\b(?:your\\s+(?:[A-Za-z]+\\s+)?(?:otp|one[- ]?time\\s+(?:password|passcode|pin|code)|verification\\s+code|security\\s+code|auth(?:entication)?\\s+code|confirmation\\s+code)\\s*(?:is|:)?\\s*\\d{4,8}|use\\s+(?:this\\s+)?(?:otp|verification\\s+code|security\\s+code|confirmation\\s+code|pin|code)\\s*:?\\s*\\d{4,8}|(?:otp|verification\\s+code|security\\s+code|confirmation\\s+code)\\s*(?:is|:)\\s*\\d{4,8})\\b",
+      "flags": "i",
+      "kind": "regex"
+    },
+    {
+      "source": "\\b(?:you\\s+have\\s+received|received|recharged\\s+with|topped\\s+up\\s+with)\\s+(?:ETB|Birr|Br\\.?)?\\s*[0-9][0-9,.]*\\s*(?:ETB|Birr|Br\\.?)?\\s+(?:of\\s+|worth\\s+of\\s+)?air\\s?time\\b|\\bair\\s?time\\s+(?:of\\s+)?(?:ETB|Birr|Br\\.?)?\\s*[0-9][0-9,.]*\\s*(?:ETB|Birr|Br\\.?)?\\s+(?:has\\s+been\\s+)?(?:received|added|credited)\\b|\\byour\\s+(?:mobile\\s+|prepaid\\s+)?(?:account|line|airtime\\s+balance)\\s+(?:has\\s+been\\s+|was\\s+)?recharged\\b",
       "flags": "i",
       "kind": "regex"
     }
@@ -376,6 +381,44 @@
           "currency": "ETB"
         },
         {
+          "id": "telebirr.debit.airtime.en.1",
+          "type": "AIRTIME",
+          "direction": "DEBIT",
+          "identifier": {
+            "source": "You\\s+have\\s+(?:recharged|bought|purchased)\\s+(?:ETB|Birr|Br\\.?)\\s*[0-9][0-9,.]*\\s+(?:worth\\s+of\\s+|of\\s+)?air\\s?time",
+            "flags": "i"
+          },
+          "amount": {
+            "source": "(?:recharged|bought|purchased)\\s+(?:ETB|Birr|Br\\.?)\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "counterparty": {
+            "source": "air\\s?time\\s+for\\s+((?:\\+?251|0)?[79][0-9]{8})\\b",
+            "flags": "i"
+          },
+          "counterpartyAccount": {
+            "source": "air\\s?time\\s+for\\s+((?:\\+?251|0)?[79][0-9]{8})\\b",
+            "flags": "i"
+          },
+          "reference": {
+            "source": "transaction\\s+number\\s+(?:is\\s+)?([A-Z0-9]{8,12})",
+            "flags": "i"
+          },
+          "balance": {
+            "source": "balance\\s+is\\s+(?:ETB|Birr|Br\\.?)\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+            "flags": "i"
+          },
+          "receiptUrl": {
+            "source": "(https?://transactioninfo\\.ethiotelecom\\.et/receipt/[A-Za-z0-9]+)",
+            "flags": "i"
+          },
+          "reason": {
+            "source": "(air\\s?time)",
+            "flags": "i"
+          },
+          "currency": "ETB"
+        },
+        {
           "id": "telebirr.credit.en.1",
           "type": "TRANSFER",
           "direction": "CREDIT",
@@ -476,7 +519,15 @@
             "flags": "i"
           },
           "reference": {
-            "source": "(?:Txn\\s*ID|Transaction\\s*ID|Ref(?:\\.|erence)?)\\s*(?:is|:)?\\s*([A-Z0-9]{6,25})",
+            "source": "(?:Txn\\s*ID|Transaction\\s*ID|TID|Ref(?:\\.|erence)?)\\s*(?:is|:|=)?\\s*([A-Z0-9]{6,25})",
+            "flags": "i"
+          },
+          "counterpartyAccount": {
+            "source": "(?:from|to|for)\\s+[^.\\r\\n]{0,60}?\\(?((?:\\+?251|0)[79][0-9]{8})\\b",
+            "flags": "i"
+          },
+          "receiptUrl": {
+            "source": "(https?://cbepay1\\.cbe\\.com\\.et/aureceipt\\?[^\\s]+)",
             "flags": "i"
           },
           "currency": "ETB"
@@ -502,7 +553,15 @@
             "flags": "i"
           },
           "reference": {
-            "source": "(?:Txn\\s*ID|Transaction\\s*ID|Ref(?:\\.|erence)?)\\s*(?:is|:)?\\s*([A-Z0-9]{6,25})",
+            "source": "(?:Txn\\s*ID|Transaction\\s*ID|TID|Ref(?:\\.|erence)?)\\s*(?:is|:|=)?\\s*([A-Z0-9]{6,25})",
+            "flags": "i"
+          },
+          "counterpartyAccount": {
+            "source": "(?:from|to|for)\\s+[^.\\r\\n]{0,60}?\\(?((?:\\+?251|0)[79][0-9]{8})\\b",
+            "flags": "i"
+          },
+          "receiptUrl": {
+            "source": "(https?://cbepay1\\.cbe\\.com\\.et/aureceipt\\?[^\\s]+)",
             "flags": "i"
           },
           "currency": "ETB"

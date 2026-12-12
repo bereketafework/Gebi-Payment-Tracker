@@ -384,4 +384,44 @@
     <string name="notif_update_title">የGebi ዝማኔ ይገኛል</string>
     <string name="notif_update_text">ስሪት %1$s ለመጫን ዝግጁ ነው</string>
     <string name="worker_processing">የክፍያ SMS በማስኬድ ላይ…</string>
+    <!-- Airtime, sharing, verifying payments from this phone -->
+    <string name="airtime">የአየር ሰዓት</string>
+    <string name="airtime_for">የአየር ሰዓት ለ%1$s</string>
+    <string name="d_airtime_for">የአየር ሰዓት ለ</string>
+    <string name="share">አጋራ</string>
+    <string name="share_title">ይህን ክፍያ አጋራ</string>
+    <string name="share_received">ክፍያ ደርሷል</string>
+    <string name="share_sent">ክፍያ ተልኳል</string>
+    <string name="share_airtime">የአየር ሰዓት ተገዝቷል</string>
+    <string name="share_verified">በባንኩ ተረጋግጧል</string>
+    <string name="share_footer">ከገቢ የተጋራ</string>
+    <string name="d_verify_here">በባንኩ አረጋግጥ</string>
+    <string name="d_verify_here_hint">ይህ ክፍያ በስልክዎ ላይ ብቻ ቀርቷል። ገቢ አሁንም ከባንኩ ይፋዊ መዝገቡን መጠየቅ ይችላል (ክፍያው ራሱ ለማንኛውም ሱቅ አይጋራም)።</string>
+    <string name="check_status">ባንኩ መጠናቀቁን ያሳያል</string>
+    <string name="check_amount">መጠኑ ይዛመዳል</string>
+    <string name="check_receiver">ወደ ሱቁ ሂሳብ ገብቷል</string>
+    <string name="check_date">ቀኑ ይዛመዳል</string>
+    <string name="check_reference">ደረሰኙ ከዚህ በፊት አልተጠቀመም</string>
+
+    <!-- Shop-wide sharing rules -->
+    <string name="pol_title">ለሱቁ አባላት በሙሉ የሚሠሩ ደንቦች</string>
+    <string name="pol_intro">ከባለቤቶች በስተቀር ሁሉም አባላት (አስተዳዳሪዎችን ጨምሮ) ማየትና ማሳወቂያ ማግኘት የሚችሉትን ይገድባል። የእያንዳንዱ አባል ደንብ ይህን የበለጠ ብቻ ሊያጠብ ይችላል።</string>
+    <string name="pol_owner_only">እነዚህን ደንቦች መቀየር የሚችለው ባለቤት ብቻ ነው።</string>
+    <string name="pol_money_in">የገባ ገንዘብን አጋራ</string>
+    <string name="pol_money_out">የወጣ ገንዘብን አጋራ</string>
+    <string name="pol_min">ዝቅተኛ መጠን (ባዶ = ገደብ የለም)</string>
+    <string name="pol_max">ከፍተኛ መጠን (ባዶ = ገደብ የለም)</string>
+    <string name="pol_only_some">የተወሰኑ ባንኮችና ዋሌቶች ብቻ</string>
+    <string name="pol_only_some_on">አባላት የተመረጡትን ባንኮች ብቻ ያያሉ፤ ሌሎቹ ለባለቤቶች ብቻ ይቀራሉ።</string>
+    <string name="pol_only_some_off">ከሁሉም ባንኮችና ዋሌቶች የሚመጡ ክፍያዎች ሊጋሩ ይችላሉ።</string>
+    <string name="pol_details">አባላት ማየት የሚችሏቸው ዝርዝሮች</string>
+    <string name="pol_show_balance">የሂሳብ ቀሪ</string>
+    <string name="pol_show_counterparty">የከፋይ / ተቀባይ ስም</string>
+    <string name="pol_show_reference">የግብይት ማጣቀሻ</string>
+    <string name="pol_show_reason">የክፍያ ምክንያት</string>
+    <string name="pol_show_account">የሂሳብ ቁጥሮች</string>
+    <string name="pol_show_fee">ክፍያዎች (ኮሚሽን)</string>
+    <string name="pol_err_direction">የገባ፣ የወጣ ወይም ሁለቱንም ገንዘብ ያጋሩ</string>
+    <string name="pol_err_banks">ቢያንስ አንድ ባንክ ይምረጡ፣ ወይም ሁሉንም ባንኮች ያጋሩ</string>
+    <string name="pol_err_range">ዝቅተኛው ከከፍተኛው መብለጥ የለበትም</string>
 </resources>

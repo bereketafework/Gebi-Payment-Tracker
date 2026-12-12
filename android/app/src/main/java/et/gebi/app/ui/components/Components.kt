@@ -239,6 +239,17 @@ fun ProviderAvatar(name: String, direction: String) {
     }
 }
 
+/** People-friendly name of a bank verification check (server check ids). */
+@Composable
+fun checkLabel(name: String): String = when (name) {
+    "STATUS_COMPLETED" -> stringResource(R.string.check_status)
+    "AMOUNT_MATCH" -> stringResource(R.string.check_amount)
+    "RECEIVER_ACCOUNT_MATCH" -> stringResource(R.string.check_receiver)
+    "DATE_WINDOW" -> stringResource(R.string.check_date)
+    "REFERENCE_UNUSED" -> stringResource(R.string.check_reference)
+    else -> name.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
+}
+
 @Composable
 fun TransactionRow(tx: TransactionEntity, ethiopian: Boolean, amharic: Boolean, onClick: () -> Unit) {
     val spoof = TxFlags.SPOOF_SUSPECT in tx.flagSet
@@ -255,7 +266,7 @@ fun TransactionRow(tx: TransactionEntity, ethiopian: Boolean, amharic: Boolean, 
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        tx.counterparty ?: tx.providerName,
+                        if (tx.type == "AIRTIME") stringResource(R.string.airtime_for, tx.counterparty ?: "—") else tx.counterparty ?: tx.providerName,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = if (tx.seen) FontWeight.Normal else FontWeight.Bold,
                         maxLines = 1,

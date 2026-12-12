@@ -26,6 +26,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,7 +35,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import et.gebi.app.R
@@ -45,6 +49,7 @@ import et.gebi.app.data.prefs.SettingsStore
 import et.gebi.app.data.remote.Shop
 import et.gebi.app.data.repo.ShopRepository
 import et.gebi.app.data.repo.TransactionRepository
+import et.gebi.app.notifications.Notifier
 import et.gebi.app.realtime.ConnectionState
 import et.gebi.app.realtime.RealtimeClient
 import et.gebi.app.ui.AppViewModel
@@ -55,6 +60,7 @@ import et.gebi.app.ui.components.TransactionRow
 import et.gebi.app.ui.theme.GebiTheme
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -78,6 +84,7 @@ class FeedViewModel @Inject constructor(
     private val transactions: TransactionRepository,
     private val shops: ShopRepository,
     private val settings: SettingsStore,
+    private val notifier: Notifier,
     realtime: RealtimeClient
 ) : ViewModel() {
     val direction = MutableStateFlow<String?>(null)
@@ -102,6 +109,16 @@ class FeedViewModel @Inject constructor(
 
     fun setShop(id: String?) { shopFilter.value = id }
 
+    /**
+     * The feed has been on screen for a moment: what it lists has been seen. Clears the payment
+     * notifications (and so the launcher badge count) and tells the server, which stops escalating.
+     */
+    suspend fun onSeenOnScreen() {
+        delay(SEEN_AFTER_MS)
+        notifier.cancelPaymentNotifications()
+        transactions.markAllSeen()
+    }
+
     fun refresh() = viewModelScope.launch {
         refreshing.value = true
         error.value = transactions.syncFeed().exceptionOrNull()?.message
@@ -125,6 +142,11 @@ class FeedViewModel @Inject constructor(
         }
         return DayTotals(credit, debit)
     }
+
+    companion object {
+        /** Long enough to notice which rows are new (bold) before they turn normal. */
+        const val SEEN_AFTER_MS = 2_000L
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -147,6 +169,15 @@ fun FeedScreen(
     val ethiopian = prefs?.ethiopianCalendar == true
     val amharic = AppViewModel.currentLanguage() == "am"
     val totals = vm.totals(items, LocalDate.now(EAT))
+
+    // While the feed is in front of the user (resumed), new and unseen payments count as seen.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val resumed by lifecycle.currentStateFlow.collectAsState()
+    val newest = items.firstOrNull()?.id
+    val unseenCount = items.count { !it.seen }
+    LaunchedEffect(resumed.isAtLeast(Lifecycle.State.RESUMED), newest, unseenCount) {
+        if (resumed.isAtLeast(Lifecycle.State.RESUMED)) vm.onSeenOnScreen()
+    }
 
     PullToRefreshBox(isRefreshing = refreshing, onRefresh = { vm.refresh() }, modifier = Modifier.fillMaxSize()) {
         LazyColumn(

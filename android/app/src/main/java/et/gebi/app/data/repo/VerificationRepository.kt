@@ -2,6 +2,7 @@ package et.gebi.app.data.repo
 
 import et.gebi.app.core.Money
 import et.gebi.app.core.PhoneNumbers
+import et.gebi.app.data.db.TransactionEntity
 import et.gebi.app.data.remote.ApiClient
 import et.gebi.app.data.remote.CreateExpectedRequest
 import et.gebi.app.data.remote.ExpectedPayment
@@ -10,6 +11,7 @@ import et.gebi.app.data.remote.VerificationResult
 import et.gebi.app.data.remote.VerifyRequest
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -54,6 +56,26 @@ class VerificationRepository @Inject constructor(private val api: ApiClient) {
             phoneNumber = phone?.let { PhoneNumbers.normalize(it) ?: it.trim() }?.ifBlank { null },
             shopId = shopId,
             expectedAmount = Money.normalize(expectedAmount)
+        )
+        return api.call { verify(req) }
+    }
+
+    /**
+     * Checks a payment from this phone's own SMS with the bank (personal use, or a bank kept on this phone).
+     * The server learns only what verification needs; the payment itself is not uploaded to any shop.
+     */
+    suspend fun verifyOwnPayment(e: TransactionEntity): Result<VerificationResult> {
+        if (e.reference.isNullOrBlank() && e.receiptUrl.isNullOrBlank()) {
+            return Result.failure(IllegalStateException("This SMS has no reference or receipt link to check"))
+        }
+        val req = VerifyRequest(
+            provider = e.providerKey,
+            reference = e.reference?.ifBlank { null },
+            receiptUrl = e.receiptUrl?.ifBlank { null },
+            phoneNumber = e.counterpartyAccount?.let { PhoneNumbers.normalize(it) },
+            expectedAmount = Money.normalize(e.amount),
+            direction = e.direction,
+            occurredAt = Instant.ofEpochMilli(e.occurredAtMillis).toString()
         )
         return api.call { verify(req) }
     }

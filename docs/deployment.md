@@ -170,6 +170,25 @@ bash infra/scripts/publish-apk.sh ~/app-debug.apk 1.0.0-debug 1   # a debug APK,
 
 A release APK only connects over HTTPS. On a LAN test server (`http://<ip>`, §0) phones need the debug APK.
 
+**Test apps on every merge.** CI builds the debug app of every merge to `main` as `test-<run>-debug`
+(version code 1000 + run number, so each one is an update of the last) and puts it on the rolling GitHub
+prerelease `test-build`, after the server release. A server with `GEBI_TEST_BUILDS=true` in `infra/.env` then
+publishes it on `/download` within 2 minutes, with the merge's commit message as release notes, and test
+phones are offered the update. Release APKs from tags are unaffected (`/releases/latest` ignores prereleases).
+
+A phone only installs an update signed with the same key as the app it has, so CI signs test apps with one
+shared debug keystore. Use the one your own builds already use, so the test app on your phones keeps updating:
+
+1. On the PC that built the installed test app, copy the keystore as base64 (PowerShell):
+   `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:USERPROFILE\.android\debug.keystore")) | Set-Clipboard`
+   (Linux/macOS: `base64 -w0 ~/.android/debug.keystore`).
+2. GitHub → Settings → Secrets and variables → Actions → *New repository secret*: `GEBI_DEBUG_KEYSTORE_BASE64`.
+3. On the server: `echo GEBI_TEST_BUILDS=true >> ~/gebi/infra/.env` (path of your clone).
+
+Without the secret, CI still runs and warns "Test app not published". Anyone holding this keystore can sign an
+update of the **test** app (`et.gebi.app.debug`), so keep it to test phones; release builds use their own key.
+Retry a test app that could not be published: `rm .git/gebi-test-apk-failed && bash infra/scripts/auto-deploy.sh`.
+
 ## 5. Android installation (sideloaded)
 
 The app needs `RECEIVE_SMS`/`READ_SMS`/`SEND_SMS`, which Google Play only grants to default SMS apps, so

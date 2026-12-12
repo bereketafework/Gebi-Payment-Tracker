@@ -25,3 +25,11 @@ describe('rule bundle', () => {
     expect(engine.parse('CBE', 'Your OTP is 123456. Do not share it with anyone.', {})).toBeNull();
   });
 });
+
+describe('bundle file publishing', () => {
+  it('a Windows checkout of the same file does not republish', async () => {
+    const { bundleFileTag } = await import('../src/rules/rules.service.ts');
+    expect(bundleFileTag('{\r\n  "a": 1\r\n}\r\n')).toBe(bundleFileTag('{\n  "a": 1\n}'));
+    expect(bundleFileTag('{"a":1}')).not.toBe(bundleFileTag('{"a":2}'));
+  });
+});

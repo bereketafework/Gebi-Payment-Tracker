@@ -8,7 +8,7 @@ import { PrismaService } from '../core/prisma.service.ts';
 import { RealtimePublisher } from '../realtime/realtime.publisher.ts';
 import { RulesService } from '../rules/rules.service.ts';
 import { isManager, ShopAccessService } from '../shops/shop-access.service.ts';
-import { DEFAULT_OWNER_RULE, DEFAULT_STAFF_RULE, resolveShareRule } from '../shops/shop-domain.ts';
+import { accessAllows, memberAccess, resolveShopSettings } from '../shops/shop-domain.ts';
 import { toTransactionView } from '../transactions/transaction-view.ts';
 
 export const createExpectedSchema = z.object({
@@ -130,14 +130,15 @@ export class ExpectedPaymentsService {
   private async announce(expected: ExpectedPaymentView, creatorId: string, tx: Transaction) {
     const [member, shop] = await Promise.all([
       this.prisma.shopMember.findUnique({ where: { shopId_userId: { shopId: tx.shopId, userId: creatorId } } }),
-      this.prisma.shop.findUnique({ where: { id: tx.shopId }, select: { name: true } }),
+      this.prisma.shop.findUnique({ where: { id: tx.shopId }, select: { name: true, settings: true } }),
     ]);
     if (!member || member.status !== 'ACTIVE') return;
-    const manager = isManager(member.role);
-    const rule = resolveShareRule(member.rule, manager ? DEFAULT_OWNER_RULE : DEFAULT_STAFF_RULE);
+    const access = memberAccess(member.role, member.rule, resolveShopSettings(shop?.settings).sharing);
+    const subject = { direction: tx.direction, amount: tx.amount.toFixed(2), provider: tx.provider, accountId: tx.accountId, spoof: tx.flags.includes('SPOOF_SUSPECT') };
+    // The creator asked for this payment, but the shop policy still decides which details they may see.
     const transaction = toTransactionView(tx, {
       role: member.role,
-      fields: rule.fields,
+      fields: accessAllows(access, subject) ? access.rule.fields : { ...access.rule.fields, showBalance: false, showCounterparty: false, showAccount: false },
       shopName: shop?.name ?? '',
       providerShort: this.rules.provider(tx.provider)?.shortName,
     });

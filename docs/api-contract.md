@@ -85,9 +85,23 @@ PublicUser (search results): `{ "id", "fullName", "username", "phoneMasked": "+2
   "smsTemplate": "{dirSign}{amount} {currency} {bank} {fromTo} {counterparty}. Ref {reference}. {verification}{balanceText}",
   "verification": { "auto": true, "requireForNotify": false, "amountTolerance": "0.00" },
   "capture": { "silentAlertMinutes": 120, "storeRawSms": false, "lateCaptureMinutes": 10 },
-  "fraud": { "rejectNumericSenders": true, "flagDuplicateReference": true }
+  "fraud": { "rejectNumericSenders": true, "flagDuplicateReference": true },
+  "sharing": {                       // rules for everyone in the shop (see below); this is the default: no limit
+    "directions": ["CREDIT", "DEBIT"],
+    "providers": [],                 // provider keys members may see; [] = every bank and wallet
+    "minAmount": null, "maxAmount": null,
+    "fields": { "showBalance": true, "showCounterparty": true, "showReason": true,
+                "showReference": true, "showAccount": true, "showFee": true }
+  }
 }
 ```
+
+`sharing` is a ceiling over every member's own ShareRule, for every role except `OWNER` (managers included).
+The effective rule is the intersection: directions and banks intersect (a member left with no bank sees
+nothing), the amount band is the narrower one, and a field is shown only if both allow it. For managers,
+who otherwise see every transaction, it also limits the feed, history, detail and stats. Owners always see
+everything. Only an owner may change `sharing`: a PATCH from a manager that changes it gets `403`.
+`captureConfig.recipients[].rule` is already narrowed, so the phone's offline SMS fallback follows it too.
 
 ### 3.5 Member + ShareRule
 ```json
@@ -252,7 +266,7 @@ Server dedupe key (unique per shop): `ref:{provider}:{direction}:{reference}` wh
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/verification/providers` | → `[{ id, name, type, status: "WORKING"\|"BETA"\|"GEO_RESTRICTED"\|"DISABLED", requiresAccount, accountDigits, requiresPhone, inputHint }]` |
-| POST | `/verification/verify` | `{ provider?, reference?, receiptUrl?, qrData?, accountSuffix?, phoneNumber?, shopId?, expectedAmount? }` → `VerificationResult`. Provider auto-detected from URL/QR if omitted. Rate limited (30/min/user). |
+| POST | `/verification/verify` | `{ provider?, reference?, receiptUrl?, qrData?, accountSuffix?, phoneNumber?, shopId?, expectedAmount?, direction?, occurredAt? }` → `VerificationResult`. Provider auto-detected from URL/QR if omitted (a rule-bundle key such as `telebirr` also works). `direction` and `occurredAt` describe a payment from the caller's own SMS (personal use): money out is not checked against a shop account, and the date check uses `occurredAt`. Without `shopId`, `direction` defaults to none. Rate limited (30/min/user). |
 | GET | `/verification/:id` | → `VerificationResult` |
 | GET | `/shops/:shopId/verifications?cursor` | history for the shop |
 

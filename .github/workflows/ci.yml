@@ -1,7 +1,8 @@
 # Pull requests: checks only. Push to main (a merge): checks, then images on GHCR tagged main-<sha>, then
 # the `production` branch moves to the commit (a server without a runner polls it: infra/scripts/auto-deploy.sh)
 # and, if enabled, the deploy job on the self-hosted runner (backup → migrate → restart → health check → rollback).
-# The Android APK still ships only from release tags (release.yml), so phones are not prompted per merge.
+# Android: signed release APKs ship from tags (release.yml). Each merge also publishes a TEST app (debug build,
+# shared test key) on the rolling `test-build` prerelease; servers that opt in (GEBI_TEST_BUILDS=true) offer it.
 name: CI
 
 on:
@@ -99,6 +100,19 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+      # Merges to main: number the test app above every earlier one and sign it with the shared test key,
+      # so phones accept it as an update of the test app they have (test-build job below).
+      - name: Test app version and signing key
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          DEBUG_KEYSTORE_B64: ${{ secrets.GEBI_DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          echo "GEBI_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          echo "GEBI_VERSION_NAME=test-$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+          if [ -n "$DEBUG_KEYSTORE_B64" ]; then
+            echo "$DEBUG_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/debug.keystore"
+            echo "GEBI_DEBUG_KEYSTORE_PATH=$RUNNER_TEMP/debug.keystore" >> "$GITHUB_ENV"
+          fi
       - run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
       - uses: actions/upload-artifact@v4
         if: always()
@@ -110,7 +124,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: gebi-debug-apk
-          path: android/app/build/outputs/apk/debug/*.apk
+          path: |
+            android/app/build/outputs/apk/debug/*.apk
+            android/app/build/outputs/apk/debug/output-metadata.json
           if-no-files-found: error
           retention-days: 14
 
@@ -167,6 +183,52 @@ jobs:
       - uses: actions/checkout@v5
       - name: Move the production branch to this commit
         run: git push --force origin "HEAD:refs/heads/production"
+
+  # The test app of this merge, for servers without a runner: replaces the rolling `test-build` prerelease
+  # (public, so the server needs no GitHub token). infra/scripts/auto-deploy.sh publishes it on /download
+  # when infra/.env has GEBI_TEST_BUILDS=true. Runs after `release`, so the server is updated first.
+  test-build:
+    name: Publish the test app (server pulls it)
+    needs: [android, release]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Shared test signing key?
+        id: key
+        env:
+          DEBUG_KEYSTORE_B64: ${{ secrets.GEBI_DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$DEBUG_KEYSTORE_B64" ]; then
+            echo "::warning title=Test app not published::Add the repository secret GEBI_DEBUG_KEYSTORE_BASE64 (docs/deployment.md §4). Without one shared key, a new test app would not install over the previous one."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@v4
+        if: steps.key.outputs.ok == 'true'
+        with:
+          name: gebi-debug-apk
+          path: apk
+      - name: Replace the test-build prerelease
+        if: steps.key.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          code=$(jq -r '.elements[0].versionCode' apk/output-metadata.json)
+          name=$(jq -r '.elements[0].versionName' apk/output-metadata.json)
+          [[ "$code" =~ ^[0-9]+$ && "$name" =~ ^[0-9A-Za-z._-]+$ ]] || { echo "bad version: $code $name"; exit 1; }
+          mkdir out
+          cp apk/*.apk "out/gebi-$name.apk"
+          sha=$(sha256sum "out/gebi-$name.apk" | cut -d' ' -f1)
+          printf 'code=%s\nname=%s\nsha256=%s\ncommit=%s\napk=%s\n' "$code" "$name" "$sha" "${GITHUB_SHA::7}" "gebi-$name.apk" > out/build.txt
+          { echo "Test build $name from ${GITHUB_SHA::7}"; echo; printf '%s\n' "$COMMIT_MESSAGE" | head -n 30; } > out/notes.txt
+          gh release delete test-build --cleanup-tag --yes 2>/dev/null || true
+          gh release create test-build out/* --prerelease --latest=false --target "$GITHUB_SHA" \
+            --title "Test app $name" --notes-file out/notes.txt
 
   deploy:
     name: Deploy to the server

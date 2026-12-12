@@ -127,6 +127,17 @@ export interface ShopSettings {
   verification: { auto: boolean; requireForNotify: boolean; amountTolerance: string };
   capture: { silentAlertMinutes: number; storeRawSms: boolean; lateCaptureMinutes: number };
   fraud: { rejectNumericSenders: boolean; flagDuplicateReference: boolean };
+  /** Shop-wide ceiling over every member's own rule (owners exempt). Older servers omit it. */
+  sharing?: SharingPolicy;
+}
+
+export interface SharingPolicy {
+  directions: Direction[];
+  /** Provider keys members may see; empty = every bank and wallet. */
+  providers: string[];
+  minAmount: string | null;
+  maxAmount: string | null;
+  fields: ShareRuleFields;
 }
 
 export type DeepPartial<T> = {

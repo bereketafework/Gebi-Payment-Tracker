@@ -5,6 +5,11 @@ export interface VerifyInput {
   qrData?: string | null;
   accountSuffix?: string | null;
   phoneNumber?: string | null;
+  /**
+   * Server-side only: more phone numbers that may key the receipt (wallet owner, other party, the
+   * shop's wallet number). Tried after `phoneNumber`, in order. Never accepted from API clients.
+   */
+  phoneCandidates?: string[];
 }
 
 /** Normalized receipt fields extracted from a bank's official record. */

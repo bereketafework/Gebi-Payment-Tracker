@@ -11,6 +11,7 @@ import {
   DEFAULT_OWNER_RULE,
   DEFAULT_SHOP_SETTINGS,
   DEFAULT_STAFF_RULE,
+  memberAccess,
   resolveShareRule,
   resolveShopSettings,
   ShareRule,
@@ -95,6 +96,10 @@ export class ShopsService {
           parsed.error.issues[0]?.message ?? 'Invalid settings',
           parsed.error.issues.map((i) => ({ field: `settings.${i.path.join('.')}`, issue: i.message })),
         );
+      }
+      // The shop-wide sharing rule binds managers too: only owners may change it.
+      if (m.role !== 'OWNER' && JSON.stringify(parsed.data.sharing) !== JSON.stringify(settings.sharing)) {
+        throw forbidden('Only an owner can change the rules for everyone in the shop');
       }
       settings = parsed.data;
     }
@@ -299,13 +304,15 @@ export class ShopsService {
         include: { user: { select: { id: true, fullName: true, phone: true } } },
       }),
     ]);
+    const settings = resolveShopSettings(shop.settings);
     return {
       shopId,
       shopName: shop.name,
-      settings: resolveShopSettings(shop.settings),
+      settings,
       accounts,
+      // The phone's offline SMS fallback applies these rules itself: send them already narrowed by the policy.
       recipients: members.map((m) => {
-        const rule = resolveShareRule(m.rule, isManager(m.role) ? DEFAULT_OWNER_RULE : DEFAULT_STAFF_RULE);
+        const { rule } = memberAccess(m.role, m.rule, settings.sharing);
         return { userId: m.userId, fullName: m.user.fullName, role: m.role, smsPhone: rule.smsPhone ?? m.user.phone, rule };
       }),
       ruleBundleVersion: await this.rules.latestVersion(),

@@ -12,6 +12,11 @@ import { runFixtures, type Fixture } from './fixtures.ts';
 
 const SIGNING_KEY_CONFIG = 'internal.rulesSigningKey';
 
+/** Content tag of the bundle file (line endings normalized: a Windows checkout must not republish). */
+export function bundleFileTag(text: string): string {
+  return createHash('sha256').update(text.replace(/\r\n/g, '\n').trim()).digest('hex').slice(0, 16);
+}
+
 /**
  * Owns the parser rule bundle: seeds it from rules/bundle/bundle.json, signs every published
  * version with Ed25519 (devices verify before activating) and keeps a compiled engine in memory.
@@ -33,7 +38,7 @@ export class RulesService implements OnModuleInit {
 
   async onModuleInit(): Promise<void> {
     await this.loadSigningKey();
-    await this.seedIfEmpty();
+    await this.syncFromFile();
     await this.refreshEngine();
   }
 
@@ -107,7 +112,9 @@ export class RulesService implements OnModuleInit {
       );
     }
 
-    const next = (await this.latestVersion()) + 1;
+    // Phones keep the newest of their built-in bundle and the server's (by patternVersion), so a published
+    // version must never be lower than the bundle's own: the APK ships rules/bundle/bundle.json as is.
+    const next = Math.max((await this.latestVersion()) + 1, Number(bundle.patternVersion) || 0);
     const text = JSON.stringify({ ...bundle, patternVersion: next });
     const signature = sign(null, Buffer.from(text, 'utf8'), this.privateKey).toString('base64');
     const row = await this.prisma.ruleBundleVersion.create({
@@ -134,19 +141,31 @@ export class RulesService implements OnModuleInit {
       .flatMap((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')) as Fixture[]);
   }
 
-  private async seedIfEmpty(): Promise<void> {
-    if ((await this.latestVersion()) > 0) return;
+  /**
+   * Publishes rules/bundle/bundle.json whenever its content differs from every version published from it
+   * before, so a rule fix merged to main reaches the server and the phones with the next deploy. A bundle
+   * published through the admin API stays live until the file changes again. A file that fails the golden
+   * fixtures is not published (logged), except that an empty database must get a bundle (startup fails).
+   */
+  private async syncFromFile(): Promise<void> {
     const path = resolve(this.env.RULES_BUNDLE_PATH);
+    const latest = await this.latestVersion();
     if (!existsSync(path)) {
-      this.logger.error(`No rule bundle in DB and seed file missing at ${path}`);
+      if (latest === 0) this.logger.error(`No rule bundle in DB and seed file missing at ${path}`);
       return;
     }
-    const bundle = JSON.parse(readFileSync(path, 'utf8')) as RuleBundle;
+    const text = readFileSync(path, 'utf8');
+    const tag = `file:${bundleFileTag(text)}`;
+    const known = await this.prisma.ruleBundleVersion.findFirst({ where: { notes: { contains: tag } }, select: { version: true } });
+    if (known) return;
     try {
-      await this.publish(bundle, null, 'Seeded from rules/bundle/bundle.json');
+      await this.publish(JSON.parse(text) as RuleBundle, null, `Published from rules/bundle/bundle.json (${tag})`);
     } catch (e) {
-      // Another replica may have seeded concurrently (unique version) — that's fine.
+      // Another replica may have published concurrently (unique version): fine.
       if ((await this.latestVersion()) === 0) throw e;
+      if ((await this.prisma.ruleBundleVersion.findFirst({ where: { notes: { contains: tag } } })) === null) {
+        this.logger.error(`rules/bundle/bundle.json was not published, v${latest} stays live: ${(e as Error).message}`);
+      }
     }
   }
 

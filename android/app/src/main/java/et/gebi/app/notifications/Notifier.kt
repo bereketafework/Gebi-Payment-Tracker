@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 import et.gebi.app.MainActivity
 import et.gebi.app.R
 import et.gebi.app.core.Money
+import et.gebi.app.core.PaymentShare
 import et.gebi.app.core.Times
 import et.gebi.app.data.db.TransactionEntity
 import et.gebi.app.parser.model.TxFlags
@@ -79,7 +80,10 @@ class Notifier @Inject constructor(@ApplicationContext private val context: Cont
         }
         val title = "${Money.signed(tx.direction, tx.amount, tx.currency)} · ${tx.providerShortName ?: tx.providerName}"
         val lines = buildList {
-            tx.counterparty?.let { add((if (tx.direction == "CREDIT") "From " else "To ") + it) }
+            when {
+                tx.type == "AIRTIME" -> add(context.getString(R.string.airtime_for, tx.counterparty ?: "—"))
+                else -> tx.counterparty?.let { add((if (tx.direction == "CREDIT") "From " else "To ") + it) }
+            }
             tx.reason?.let { add("Reason: $it") }
             tx.reference?.let { add("Ref: $it") }
             if (showBalance) tx.balance?.let { add("Balance: ${Money.format(it)} ${tx.currency}") }
@@ -92,7 +96,8 @@ class Notifier @Inject constructor(@ApplicationContext private val context: Cont
             text = lines.firstOrNull().orEmpty(),
             bigText = lines.joinToString("\n"),
             intent = openTransaction(tx.id),
-            color = if (tx.direction == "CREDIT") COLOR_CREDIT else COLOR_DEBIT
+            color = if (tx.direction == "CREDIT") COLOR_CREDIT else COLOR_DEBIT,
+            share = PaymentShare.text(tx, Times.formatMillis(tx.occurredAtMillis, ethiopianCalendar), shareLabels())
         )
     }
 
@@ -105,7 +110,8 @@ class Notifier @Inject constructor(@ApplicationContext private val context: Cont
             text = body,
             bigText = body,
             intent = if (localId != null) openTransaction(localId) else openRoute(ROUTE_FEED),
-            color = if (direction == "DEBIT") COLOR_DEBIT else COLOR_CREDIT
+            color = if (direction == "DEBIT") COLOR_DEBIT else COLOR_CREDIT,
+            share = "$title\n$body\n— ${context.getString(R.string.share_footer)}"
         )
     }
 
@@ -171,8 +177,49 @@ class Notifier @Inject constructor(@ApplicationContext private val context: Cont
         runCatching { NotificationManagerCompat.from(context).cancel(idFor(key)) }
     }
 
+    /** The user opened this payment in the app: its notification (under any of its keys) is done. */
+    fun cancelFor(tx: TransactionEntity) {
+        listOfNotNull(tx.serverId, tx.clientId, tx.id.toString()).forEach(::cancelTransaction)
+        cancelTransaction("spoof-" + (tx.clientId ?: tx.id.toString()))
+    }
+
+    /**
+     * The user is looking at the feed: payment notifications are read, so they (and the launcher badge
+     * count they make) go away. Alerts, invitations and update notices stay until handled.
+     */
+    fun cancelPaymentNotifications() {
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        runCatching {
+            nm.activeNotifications
+                .filter { it.notification.channelId == CH_CREDIT || it.notification.channelId == CH_DEBIT }
+                .forEach { nm.cancel(it.tag, it.id) }
+        }
+    }
+
+    private fun shareLabels() = PaymentShare.Labels(
+        received = context.getString(R.string.share_received),
+        sent = context.getString(R.string.share_sent),
+        airtime = context.getString(R.string.share_airtime),
+        from = context.getString(R.string.d_from),
+        to = context.getString(R.string.d_to),
+        reference = context.getString(R.string.d_reference),
+        reason = context.getString(R.string.d_reason),
+        verified = context.getString(R.string.share_verified),
+        receipt = context.getString(R.string.d_open_receipt),
+        footer = context.getString(R.string.share_footer)
+    )
+
     @SuppressLint("MissingPermission")
-    private fun post(id: Int, channel: String, title: String, text: String, bigText: String, intent: PendingIntent, color: Int?) {
+    private fun post(
+        id: Int,
+        channel: String,
+        title: String,
+        text: String,
+        bigText: String,
+        intent: PendingIntent,
+        color: Int?,
+        share: String? = null
+    ) {
         if (!canPost()) return
         ensureChannels()
         val n = NotificationCompat.Builder(context, channel)
@@ -185,6 +232,17 @@ class Notifier @Inject constructor(@ApplicationContext private val context: Cont
             .setAutoCancel(true)
             .setContentIntent(intent)
             .apply { color?.let { setColor(it) } }
+            .apply {
+                if (share != null) {
+                    val chooser = PaymentShare.chooser(share, context.getString(R.string.share_title))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    addAction(
+                        android.R.drawable.ic_menu_share,
+                        context.getString(R.string.share),
+                        PendingIntent.getActivity(context, id, chooser, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                    )
+                }
+            }
             .build()
         runCatching { NotificationManagerCompat.from(context).notify(id, n) }
     }

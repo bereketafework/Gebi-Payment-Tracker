@@ -77,7 +77,34 @@ data class ShopSettings(
     val smsTemplate: String = DEFAULT_SMS_TEMPLATE,
     val verification: VerificationSettings = VerificationSettings(),
     val capture: CaptureSettings = CaptureSettings(),
-    val fraud: FraudSettings = FraudSettings()
+    val fraud: FraudSettings = FraudSettings(),
+    /** Shop-wide ceiling over members' rules (owners exempt). Never sent when unknown (older server). */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val sharing: SharingPolicy? = null
+)
+
+/** Rules for everyone in a shop except owners: members' own rules can only narrow it (server enforces). */
+@Serializable
+data class SharingPolicy(
+    val directions: List<String> = listOf("CREDIT", "DEBIT"),
+    /** Provider keys members may see; empty = every bank and wallet. */
+    val providers: List<String> = emptyList(),
+    val minAmount: String? = null,
+    val maxAmount: String? = null,
+    val fields: PolicyFields = PolicyFields()
+) {
+    val isOpen: Boolean
+        get() = directions.size == 2 && providers.isEmpty() && minAmount == null && maxAmount == null &&
+            fields == PolicyFields()
+}
+
+@Serializable
+data class PolicyFields(
+    val showBalance: Boolean = true,
+    val showCounterparty: Boolean = true,
+    val showReason: Boolean = true,
+    val showReference: Boolean = true,
+    val showAccount: Boolean = true,
+    val showFee: Boolean = true
 )
 
 const val DEFAULT_SMS_TEMPLATE =
@@ -442,7 +469,10 @@ data class VerifyRequest(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val accountSuffix: String? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val phoneNumber: String? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val shopId: String? = null,
-    @EncodeDefault(EncodeDefault.Mode.NEVER) val expectedAmount: String? = null
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val expectedAmount: String? = null,
+    /** For a payment from this phone's own SMS: which way the money went, and when (ISO-8601). */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val direction: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val occurredAt: String? = null
 )
 
 @Serializable

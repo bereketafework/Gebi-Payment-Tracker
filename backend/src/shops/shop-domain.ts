@@ -11,6 +11,55 @@ import { deepMerge } from '../common/util.ts';
 // ---------------------------------------------------------------------------------------------
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'must be HH:mm');
 
+const moneyOrNull = z
+  .union([z.string(), z.number(), z.null()])
+  .transform((v, ctx) => {
+    if (v === null || v === '') return null;
+    const n = normalizeMoney(v);
+    if (n === null) {
+      ctx.addIssue({ code: 'custom', message: 'must be a decimal amount or null' });
+      return z.NEVER;
+    }
+    return n;
+  });
+
+const fieldsSchema = z.object({
+  showBalance: z.boolean(),
+  showCounterparty: z.boolean(),
+  showReason: z.boolean(),
+  showReference: z.boolean(),
+  showAccount: z.boolean(),
+  showFee: z.boolean(),
+});
+
+/**
+ * Shop-wide sharing rule, set by the owner: a ceiling over every member's own rule. It applies to every
+ * member except owners (managers included). A member's own rule can only narrow it further.
+ */
+export const sharingPolicySchema = z
+  .object({
+    /** Money in, money out, or both. */
+    directions: z.array(z.enum(['CREDIT', 'DEBIT'])).min(1).max(2),
+    /** Rule-bundle provider keys members may see; empty = every bank and wallet. */
+    providers: z.array(z.string().min(1).max(40)).max(64),
+    minAmount: moneyOrNull,
+    maxAmount: moneyOrNull,
+    fields: fieldsSchema,
+  })
+  .refine((p) => p.minAmount === null || p.maxAmount === null || compareMoney(p.minAmount, p.maxAmount) <= 0, {
+    message: 'minAmount must be ≤ maxAmount',
+    path: ['minAmount'],
+  });
+export type SharingPolicy = z.infer<typeof sharingPolicySchema>;
+
+export const OPEN_SHARING_POLICY: SharingPolicy = {
+  directions: ['CREDIT', 'DEBIT'],
+  providers: [],
+  minAmount: null,
+  maxAmount: null,
+  fields: { showBalance: true, showCounterparty: true, showReason: true, showReference: true, showAccount: true, showFee: true },
+};
+
 export const shopSettingsSchema = z.object({
   timezone: z.string().default('Africa/Addis_Ababa'),
   currency: z.string().default('ETB'),
@@ -35,6 +84,7 @@ export const shopSettingsSchema = z.object({
     lateCaptureMinutes: z.number().int().min(1).max(1_440),
   }),
   fraud: z.object({ rejectNumericSenders: z.boolean(), flagDuplicateReference: z.boolean() }),
+  sharing: sharingPolicySchema,
 });
 export type ShopSettings = z.infer<typeof shopSettingsSchema>;
 
@@ -50,6 +100,7 @@ export const DEFAULT_SHOP_SETTINGS: ShopSettings = {
   verification: { auto: true, requireForNotify: false, amountTolerance: '0.00' },
   capture: { silentAlertMinutes: 120, storeRawSms: false, lateCaptureMinutes: 10 },
   fraud: { rejectNumericSenders: true, flagDuplicateReference: true },
+  sharing: OPEN_SHARING_POLICY,
 };
 
 /** Stored JSON (possibly partial/legacy) → complete, validated settings. */
@@ -67,18 +118,6 @@ export const shopSettingsPatchSchema = z.record(z.string(), z.unknown());
 export const CHANNELS = ['REALTIME', 'PUSH', 'SMS', 'EMAIL'] as const;
 export type ChannelName = (typeof CHANNELS)[number];
 
-const moneyOrNull = z
-  .union([z.string(), z.number(), z.null()])
-  .transform((v, ctx) => {
-    if (v === null || v === '') return null;
-    const n = normalizeMoney(v);
-    if (n === null) {
-      ctx.addIssue({ code: 'custom', message: 'must be a decimal amount or null' });
-      return z.NEVER;
-    }
-    return n;
-  });
-
 export const shareRuleSchema = z
   .object({
     enabled: z.boolean(),
@@ -87,14 +126,7 @@ export const shareRuleSchema = z
     maxAmount: moneyOrNull,
     providers: z.array(z.string().min(1).max(40)).max(64),
     accountIds: z.array(z.string().uuid()).max(64),
-    fields: z.object({
-      showBalance: z.boolean(),
-      showCounterparty: z.boolean(),
-      showReason: z.boolean(),
-      showReference: z.boolean(),
-      showAccount: z.boolean(),
-      showFee: z.boolean(),
-    }),
+    fields: fieldsSchema,
     channels: z.object({ REALTIME: z.boolean(), PUSH: z.boolean(), SMS: z.boolean(), EMAIL: z.boolean() }),
     smsPhone: z.string().nullable(),
     email: z.string().email().nullable(),
@@ -149,6 +181,78 @@ export function ruleMatches(rule: ShareRule, tx: RuleSubject): boolean {
   if (rule.providers.length > 0 && !rule.providers.includes(tx.provider)) return false;
   if (rule.accountIds.length > 0 && (!tx.accountId || !rule.accountIds.includes(tx.accountId))) return false;
   return true;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Shop-wide sharing policy ∩ member rule
+// ---------------------------------------------------------------------------------------------
+type FieldFlags = ShareRule['fields'];
+const FIELD_KEYS = Object.keys(OPEN_SHARING_POLICY.fields) as Array<keyof FieldFlags>;
+
+export const isOpenPolicy = (p: SharingPolicy): boolean =>
+  p.directions.length === 2 &&
+  p.providers.length === 0 &&
+  p.minAmount === null &&
+  p.maxAmount === null &&
+  FIELD_KEYS.every((k) => p.fields[k]);
+
+const maxMoney = (a: string | null, b: string | null) => (a === null ? b : b === null ? a : compareMoney(a, b) >= 0 ? a : b);
+const minMoney = (a: string | null, b: string | null) => (a === null ? b : b === null ? a : compareMoney(a, b) <= 0 ? a : b);
+
+/** A member's rule narrowed by the shop policy: directions, banks and amount band intersect, fields AND. */
+export function narrowRule(rule: ShareRule, policy: SharingPolicy): ShareRule {
+  const directions = rule.directions.filter((d) => policy.directions.includes(d));
+  let providers = rule.providers;
+  let noBankLeft = false;
+  if (policy.providers.length > 0) {
+    providers = rule.providers.length === 0 ? [...policy.providers] : rule.providers.filter((p) => policy.providers.includes(p));
+    noBankLeft = providers.length === 0;
+  }
+  return {
+    ...rule,
+    enabled: rule.enabled && directions.length > 0 && !noBankLeft,
+    directions,
+    providers,
+    minAmount: maxMoney(rule.minAmount, policy.minAmount),
+    maxAmount: minMoney(rule.maxAmount, policy.maxAmount),
+    fields: Object.fromEntries(FIELD_KEYS.map((k) => [k, rule.fields[k] && policy.fields[k]])) as FieldFlags,
+  };
+}
+
+/**
+ * What one member may see and be told in a shop.
+ * - `rule`: their own rule narrowed by the shop policy (decides notifications).
+ * - `limit`: what they may see at all; null = everything (owners, and managers under an open policy).
+ * - `fields`: which fields they see; null = all of them.
+ * - `hideSpoof`: suspected fakes are never shown to staff (managers handle them).
+ */
+export interface MemberAccess {
+  role: string;
+  rule: ShareRule;
+  limit: ShareRule | null;
+  fields: FieldFlags | null;
+  hideSpoof: boolean;
+}
+
+export function memberAccess(role: string, stored: unknown, policy: SharingPolicy = OPEN_SHARING_POLICY): MemberAccess {
+  const manager = role === 'OWNER' || role === 'MANAGER';
+  const own = resolveShareRule(stored, manager ? DEFAULT_OWNER_RULE : DEFAULT_STAFF_RULE);
+  if (role === 'OWNER') return { role, rule: own, limit: null, fields: null, hideSpoof: false };
+  const rule = narrowRule(own, policy);
+  if (manager) {
+    if (isOpenPolicy(policy)) return { role, rule, limit: null, fields: null, hideSpoof: false };
+    // Managers otherwise see every transaction: only the policy limits them, notifications stay their own.
+    const limit = narrowRule({ ...DEFAULT_OWNER_RULE, enabled: true }, policy);
+    return { role, rule, limit: { ...limit, enabled: limit.directions.length > 0 && limit.enabled }, fields: limit.fields, hideSpoof: false };
+  }
+  return { role, rule, limit: rule, fields: rule.fields, hideSpoof: true };
+}
+
+/** May this member see the transaction at all (feed, history, detail)? */
+export function accessAllows(a: MemberAccess, tx: RuleSubject & { spoof?: boolean }): boolean {
+  if (a.hideSpoof && tx.spoof) return false;
+  if (!a.limit) return true;
+  return ruleMatches(a.limit, tx);
 }
 
 /** Is `at` inside the quiet-hours window (evaluated in the shop timezone)? Handles windows crossing midnight. */

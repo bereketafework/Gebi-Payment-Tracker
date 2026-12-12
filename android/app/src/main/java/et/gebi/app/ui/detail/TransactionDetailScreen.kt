@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,14 +37,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import et.gebi.app.R
 import et.gebi.app.core.Money
+import et.gebi.app.core.PaymentShare
 import et.gebi.app.core.Times
 import et.gebi.app.data.db.DeviceDeliveryDao
 import et.gebi.app.data.db.DeviceDeliveryEntity
 import et.gebi.app.data.db.TransactionEntity
+import et.gebi.app.data.prefs.SecureStore
 import et.gebi.app.data.prefs.SettingsStore
 import et.gebi.app.data.remote.Delivery
 import et.gebi.app.data.remote.VerificationSummary
 import et.gebi.app.data.repo.TransactionRepository
+import et.gebi.app.data.repo.VerificationRepository
+import et.gebi.app.notifications.Notifier
+import et.gebi.app.parser.RulesRepository
 import et.gebi.app.parser.model.TxFlags
 import et.gebi.app.realtime.RealtimeClient
 import et.gebi.app.ui.AppViewModel
@@ -56,7 +62,9 @@ import et.gebi.app.ui.components.LoadingButton
 import et.gebi.app.ui.components.ScreenScaffold
 import et.gebi.app.ui.components.SectionCard
 import et.gebi.app.ui.components.SpoofWarning
+import et.gebi.app.ui.components.Pill
 import et.gebi.app.ui.components.VerificationBadge
+import et.gebi.app.ui.components.checkLabel
 import et.gebi.app.ui.theme.GebiTheme
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -75,6 +83,10 @@ class TransactionDetailViewModel @Inject constructor(
     private val transactions: TransactionRepository,
     private val deviceDeliveries: DeviceDeliveryDao,
     private val realtime: RealtimeClient,
+    private val verification: VerificationRepository,
+    private val secure: SecureStore,
+    private val rules: RulesRepository,
+    private val notifier: Notifier,
     settings: SettingsStore
 ) : ViewModel() {
     private val id: Long = savedState["id"] ?: -1L
@@ -88,6 +100,7 @@ class TransactionDetailViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             val e = tx.filterNotNull().first()
+            notifier.cancelFor(e)
             // SEEN ack: socket when connected, else HTTP (queued when offline).
             if (!e.seen) {
                 val viaSocket = e.origin == TransactionEntity.ORIGIN_REMOTE && e.serverId != null &&
@@ -117,6 +130,28 @@ class TransactionDetailViewModel @Inject constructor(
     }
 
     fun refresh() = viewModelScope.launch { tx.value?.let { loadDetail(it) } }
+
+    /**
+     * Payments that never reached a shop (personal use, or a bank kept on this phone) are checked with the
+     * bank from here. Needs an account (the server fetches the receipt) and a bank Gebi can verify.
+     */
+    fun canVerifyHere(e: TransactionEntity): Boolean =
+        e.serverId == null && secure.hasSession &&
+            (!e.reference.isNullOrBlank() || !e.receiptUrl.isNullOrBlank()) &&
+            rules.engineFlow.value?.providers?.firstOrNull { it.key == e.providerKey }?.verifier != null
+
+    fun verifyHere() = viewModelScope.launch {
+        val e = tx.value ?: return@launch
+        busy.value = true
+        error.value = null
+        verification.verifyOwnPayment(e)
+            .onSuccess { r ->
+                transactions.saveLocalVerification(e.id, r)
+                if (r.status != "VERIFIED" && r.checks.isEmpty()) error.value = r.error
+            }
+            .onFailure { error.value = it.message }
+        busy.value = false
+    }
 }
 
 @Composable
@@ -130,10 +165,32 @@ fun TransactionDetailScreen(onBack: () -> Unit, vm: TransactionDetailViewModel =
     val context = LocalContext.current
     val amharic = AppViewModel.currentLanguage() == "am"
 
+    val shareLabels = PaymentShare.Labels(
+        received = stringResource(R.string.share_received),
+        sent = stringResource(R.string.share_sent),
+        airtime = stringResource(R.string.share_airtime),
+        from = stringResource(R.string.d_from),
+        to = stringResource(R.string.d_to),
+        reference = stringResource(R.string.d_reference),
+        reason = stringResource(R.string.d_reason),
+        verified = stringResource(R.string.share_verified),
+        receipt = stringResource(R.string.d_open_receipt),
+        footer = stringResource(R.string.share_footer)
+    )
+    val shareTitle = stringResource(R.string.share_title)
+
     ScreenScaffold(
         title = stringResource(R.string.detail_title),
         onBack = onBack,
-        actions = { IconButton(onClick = { vm.refresh() }) { Icon(Icons.Filled.Refresh, stringResource(R.string.refresh)) } }
+        actions = {
+            tx?.let { e ->
+                IconButton(onClick = {
+                    val text = PaymentShare.text(e, Times.formatMillis(e.occurredAtMillis, ethiopian, amharic), shareLabels)
+                    runCatching { context.startActivity(PaymentShare.chooser(text, shareTitle)) }
+                }) { Icon(Icons.Filled.Share, stringResource(R.string.share)) }
+            }
+            IconButton(onClick = { vm.refresh() }) { Icon(Icons.Filled.Refresh, stringResource(R.string.refresh)) }
+        }
     ) { padding ->
         val e = tx
         if (e == null) { CenteredLoading(Modifier.padding(padding)); return@ScreenScaffold }
@@ -148,6 +205,7 @@ fun TransactionDetailScreen(onBack: () -> Unit, vm: TransactionDetailViewModel =
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 AmountText(e.direction, e.amount, e.currency, big = true)
                 Text(e.providerName, style = MaterialTheme.typography.titleMedium)
+                if (e.type == "AIRTIME") Pill(stringResource(R.string.airtime), GebiTheme.colors.neutralContainer, MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(Times.formatMillis(e.occurredAtMillis, ethiopian, amharic), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 VerificationBadge(e.verificationStatus)
                 FlagPills(e.flagSet)
@@ -155,7 +213,11 @@ fun TransactionDetailScreen(onBack: () -> Unit, vm: TransactionDetailViewModel =
             error?.let { ErrorBanner(it) }
 
             SectionCard {
-                InfoRow(stringResource(if (credit) R.string.d_from else R.string.d_to), e.counterparty, hidden = "counterparty" in hidden)
+                InfoRow(
+                    stringResource(if (e.type == "AIRTIME") R.string.d_airtime_for else if (credit) R.string.d_from else R.string.d_to),
+                    e.counterparty,
+                    hidden = "counterparty" in hidden
+                )
                 InfoRow(stringResource(R.string.d_account), e.counterpartyAccount ?: e.accountSuffix?.let { "…$it" }, hidden = "counterpartyAccount" in hidden)
                 InfoRow(stringResource(R.string.d_reference), e.reference, hidden = "reference" in hidden)
                 InfoRow(stringResource(R.string.d_reason), e.reason, hidden = "reason" in hidden)
@@ -181,7 +243,7 @@ fun TransactionDetailScreen(onBack: () -> Unit, vm: TransactionDetailViewModel =
                             )
                             Spacer(Modifier.width(8.dp))
                             Column {
-                                Text(check.name.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() })
+                                Text(checkLabel(check.name))
                                 check.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             }
                         }
@@ -194,6 +256,9 @@ fun TransactionDetailScreen(onBack: () -> Unit, vm: TransactionDetailViewModel =
                 }
                 if (e.serverId != null && e.shopId != null) {
                     LoadingButton(stringResource(R.string.d_reverify), busy, Modifier.fillMaxWidth()) { vm.reverify() }
+                } else if (vm.canVerifyHere(e)) {
+                    if (v == null) Text(stringResource(R.string.d_verify_here_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    LoadingButton(stringResource(if (v == null) R.string.d_verify_here else R.string.d_reverify), busy, Modifier.fillMaxWidth()) { vm.verifyHere() }
                 }
             }
 

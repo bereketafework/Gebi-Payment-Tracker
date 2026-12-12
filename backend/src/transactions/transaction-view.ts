@@ -27,11 +27,13 @@ export function toTransactionView(tx: Transaction, ctx: ViewContext) {
   const { tx: masked, hidden } = applyFieldMask(base, ctx.fields);
   const amount = tx.amount.toFixed(2);
   const v = (tx.verification ?? null) as Record<string, unknown> | null;
+  // The other party is the payer for money in and the receiver for money out: hidden with the counterparty.
+  const hideOther = !!ctx.fields && !ctx.fields.showCounterparty;
   const verification = {
     status: tx.verificationStatus,
     checkedAt: tx.verifiedAt,
-    payerName: ctx.fields && !ctx.fields.showCounterparty ? null : ((v?.payerName as string) ?? null),
-    receiverName: (v?.receiverName as string) ?? null,
+    payerName: hideOther && tx.direction === 'CREDIT' ? null : ((v?.payerName as string) ?? null),
+    receiverName: hideOther && tx.direction === 'DEBIT' ? null : ((v?.receiverName as string) ?? null),
     verifiedAmount: (v?.amount as string) ?? null,
     sourceUrl: ctx.fields && !ctx.fields.showReference ? null : ((v?.sourceUrl as string) ?? null),
     checks: (v?.checks as unknown[]) ?? [],
