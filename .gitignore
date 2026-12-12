@@ -21,6 +21,7 @@ firebase*.json
 infra/backups/
 infra/downloads/
 infra/.deployed-version
+infra/.published-apk
 
 # IDE / OS
 .idea/

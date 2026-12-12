@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Deploys the latest `production` release on this server, without a GitHub runner.
+# Deploys the latest `production` release on this server, without a GitHub runner, and publishes the
+# Android app of the newest GitHub release.
 #
 # For every merge to main, CI pushes images tagged main-<sha> to GHCR and, once the checks pass, moves the
 # `production` branch to that commit. A systemd timer runs this script every 2 minutes (install it once with
@@ -7,9 +8,15 @@
 # yet, it downloads the images, checks out that commit (compose file, Caddyfile, scripts) and runs
 # scripts/deploy.sh: backup → migrate → restart → health check → rollback on failure.
 #
+# For every tag vX.Y.Z, release.yml attaches the signed APK and SHA256SUMS to a GitHub release. When a newer
+# release appears, this script downloads the APK, checks it and publishes it with scripts/publish-apk.sh:
+# the /download page offers it and phones are offered the update.
+#
 # Deploy right away instead of waiting for the timer:  bash infra/scripts/auto-deploy.sh
 # A release that failed to deploy is not retried until `production` moves again. To retry it anyway:
 #   rm .git/gebi-deploy-failed && bash infra/scripts/auto-deploy.sh
+# The same for an APK that could not be published:
+#   rm .git/gebi-apk-failed && bash infra/scripts/auto-deploy.sh
 
 # Reads KEY from .env in the current directory.
 env_get() { sed -n "s/^$1=//p" .env | tail -n 1; }
@@ -27,23 +34,12 @@ remove_images_except() {
   done
 }
 
-# Everything runs inside main() so bash has read the whole file before the checkout below replaces it.
-main() {
-  set -euo pipefail
-
-  local infra repo branch failed sha version current
-  infra="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-  repo="$(cd "$infra/.." && pwd)"
+# Deploys the commit `production` points to, unless it is live already or failed before.
+deploy_production() {
+  local infra="$1" repo="$2" branch failed sha version current
   branch="${DEPLOY_BRANCH:-production}"
   failed="$repo/.git/gebi-deploy-failed"
   cd "$repo"
-
-  # The timer and a manual run must not deploy at the same time.
-  exec 9>"$repo/.git/gebi-auto-deploy.lock"
-  if ! flock -n 9; then
-    echo "Another deploy is already running."
-    return 0
-  fi
 
   if ! git fetch --quiet origin "+refs/heads/$branch:refs/remotes/origin/$branch"; then
     echo "Could not fetch '$branch' from GitHub (offline, or CI has not released anything yet). Will retry."
@@ -97,6 +93,78 @@ main() {
   remove_images_except "$(env_get GEBI_API_IMAGE)" "$version" "$current" || true
   remove_images_except "$(env_get GEBI_WEB_IMAGE)" "$version" "$current" || true
   echo "Deployed $version."
+}
+
+# Publishes the APK of the newest GitHub release, once. Called with `|| true`: it never stops a deploy.
+publish_latest_apk() {
+  local infra="$1" repo="$2" slug latest version failed tmp base status notes
+  failed="$repo/.git/gebi-apk-failed"
+
+  # owner/repo of the origin remote (https://github.com/owner/repo.git or git@github.com:owner/repo.git).
+  slug="$(git -C "$repo" remote get-url origin | sed -E 's#^(https?://[^/]+/|git@[^:]+:)##; s#\.git$##')"
+  [[ "$slug" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || return 0
+
+  # github.com/<repo>/releases/latest redirects to the newest published release (no API rate limit).
+  latest="$(curl -fsIL --max-time 30 -o /dev/null -w '%{url_effective}' "https://github.com/$slug/releases/latest")" || return 0
+  [[ "$latest" =~ /releases/tag/v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || return 0 # no release yet
+  version="${BASH_REMATCH[1]}"
+  [[ "$(cat "$infra/.published-apk" 2>/dev/null)" == "$version" ]] && return 0
+  [[ -f "$failed" && "$(<"$failed")" == "$version" ]] && return 0
+
+  echo "Publishing the Android app $version from the GitHub release"
+  tmp="$(mktemp -d)"
+  base="https://github.com/$slug/releases/download/v$version"
+  status="$(curl -sSL --max-time 900 -o "$tmp/gebi-$version.apk" -w '%{http_code}' "$base/gebi-$version.apk" || true)"
+  if [[ "$status" == 404 ]]; then
+    # gh publishes a release only after its files are uploaded, so the APK will not appear later.
+    echo "$version" >"$failed"
+    echo "The v$version release has no gebi-$version.apk: skipped until the next release."
+    rm -rf "$tmp"
+    return 0
+  fi
+  if [[ "$status" != 200 ]] || ! curl -fsSL --max-time 60 -o "$tmp/SHA256SUMS" "$base/SHA256SUMS"; then
+    echo "Could not download the $version APK. Will retry."
+    rm -rf "$tmp"
+    return 0
+  fi
+  if ! (cd "$tmp" && sha256sum --check --ignore-missing --status SHA256SUMS); then
+    echo "!! The downloaded $version APK does not match SHA256SUMS. Will retry." >&2
+    rm -rf "$tmp"
+    return 0
+  fi
+
+  # The release notes CI generated (best effort: needs python3; one API call per new release).
+  notes="$(curl -fsSL --max-time 30 "https://api.github.com/repos/$slug/releases/tags/v$version" 2>/dev/null |
+    python3 -c 'import json, sys; print((json.load(sys.stdin).get("body") or "").strip())' 2>/dev/null || true)"
+  [[ -n "$notes" ]] || notes="Release notes: https://github.com/$slug/releases/tag/v$version"
+
+  if bash "$infra/scripts/publish-apk.sh" "$tmp/gebi-$version.apk" "$version" "" "$notes"; then
+    echo "$version" >"$infra/.published-apk"
+    rm -f "$failed"
+  else
+    echo "$version" >"$failed"
+    echo "!! The $version APK was not published (see above). Fix it, then: rm $failed" >&2
+  fi
+  rm -rf "$tmp"
+}
+
+# Everything runs inside main() so bash has read the whole file before the checkout replaces it.
+main() {
+  set -euo pipefail
+
+  local infra repo
+  infra="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+  repo="$(cd "$infra/.." && pwd)"
+
+  # The timer and a manual run must not deploy at the same time.
+  exec 9>"$repo/.git/gebi-auto-deploy.lock"
+  if ! flock -n 9; then
+    echo "Another deploy is already running."
+    return 0
+  fi
+
+  deploy_production "$infra" "$repo"
+  publish_latest_apk "$infra" "$repo" || true
 }
 
 main "$@"

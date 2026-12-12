@@ -1,5 +1,6 @@
-# Tag vX.Y.Z → images on GHCR, signed APK on the GitHub release, deploy to the home server
-# through the self-hosted runner (labels: self-hosted, linux, gebi).
+# Tag vX.Y.Z → images on GHCR, signed APK on the GitHub release. The server then publishes the APK either
+# through the self-hosted runner (deploy job below, labels: self-hosted, linux, gebi; on when the repository
+# variable GEBI_AUTO_DEPLOY is true) or by itself, without a runner (infra/scripts/auto-deploy.sh).
 name: Release
 
 on:
@@ -122,9 +123,11 @@ jobs:
           gh release create "${{ github.ref_name }}" "$GITHUB_WORKSPACE"/out/* \
             --title "Gebi ${{ needs.meta.outputs.version }}" --generate-notes --verify-tag
 
+  # Runner only. Without one this job would wait a day in the queue and hold back the next release
+  # (concurrency group), while the server's auto-deploy.sh already publishes the APK from the GitHub release.
   deploy:
     needs: [meta, images, apk]
-    if: ${{ !cancelled() && !failure() }}
+    if: ${{ !cancelled() && !failure() && vars.GEBI_AUTO_DEPLOY == 'true' }}
     runs-on: [self-hosted, linux, gebi]
     environment: production
     env:

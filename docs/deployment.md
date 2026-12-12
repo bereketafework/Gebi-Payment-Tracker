@@ -115,7 +115,7 @@ Runner setup (on the server, as a dedicated user that is in the `docker` group):
 | secret | `RELEASE_PUBLISH_TOKEN` | same value as in the server `.env` |
 | variable | `GEBI_SERVER_URL` | `https://gebi.example.com` (baked into the APK as the default server) |
 | variable | `GEBI_RULES_PUBLIC_KEY`, `GEBI_RULES_KEY_ID` | from `/rules/public-key` |
-| **repository** variable | `GEBI_AUTO_DEPLOY` | `true` to deploy every merge to `main`. Set it under Settings → Secrets and variables → Actions → *Variables* (not on the environment: the job's `if` cannot see environment variables). Set it once the runner is online (a deploy job with no runner waits up to a day and holds back later merges); anything else turns it off |
+| **repository** variable | `GEBI_AUTO_DEPLOY` | `true` to deploy every merge to `main` and every release through the runner. Set it under Settings → Secrets and variables → Actions → *Variables* (not on the environment: the job's `if` cannot see environment variables). Set it once the runner is online (a deploy job with no runner waits up to a day and holds back later merges); anything else turns it off |
 | variable | `GEBI_HOME`, `GEBI_DOWNLOADS_DIR` | optional; default `/opt/gebi`, `/srv/gebi/downloads` |
 | variable | `FIREBASE_APP_ID`, `FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID`, `FIREBASE_SENDER_ID` | optional; enables FCM push in the APK (pair with `firebase.json` on the server) |
 
@@ -149,7 +149,26 @@ journalctl -u gebi-auto-deploy -f                  # follow deploys
 The clone then follows `production` (detached HEAD), so don't edit tracked files there. Untracked files such as
 `infra/.env` and `infra/docker-compose.override.yml` are kept. A release that fails to deploy is rolled back and
 skipped until `production` moves again; retry it with `rm .git/gebi-deploy-failed && bash infra/scripts/auto-deploy.sh`.
-Leave `GEBI_AUTO_DEPLOY` unset so the runner job stays off.
+Leave `GEBI_AUTO_DEPLOY` unset so the runner jobs stay off.
+
+**The Android app.** The same timer publishes the APK of the newest GitHub release. Push a tag
+(`git tag v1.1.0 && git push origin v1.1.0`): *Release* builds the signed APK and attaches it to the GitHub
+release, with `SHA256SUMS`. Within 2 minutes of the release appearing, the server downloads the APK, checks it,
+copies it to the downloads folder and registers it with the release notes. The `/download` page then offers it,
+and phones are offered the update. This needs the keystore secrets and `GEBI_SERVER_URL` from the table above.
+The GitHub secret `RELEASE_PUBLISH_TOKEN` is not needed: the server uses the one in its own `.env`.
+An APK that could not be published is skipped until the next release; retry it with
+`rm .git/gebi-apk-failed && bash infra/scripts/auto-deploy.sh`.
+
+Publish any other APK by hand, for example a test build (the version code must be the one it was built with:
+`X.Y.Z` → `X*10000 + Y*100 + Z`, and a plain `./gradlew assembleDebug` build has version code 1):
+
+```bash
+bash infra/scripts/publish-apk.sh ~/gebi-1.1.0.apk 1.1.0          # a release APK
+bash infra/scripts/publish-apk.sh ~/app-debug.apk 1.0.0-debug 1   # a debug APK, for an http:// test server
+```
+
+A release APK only connects over HTTPS. On a LAN test server (`http://<ip>`, §0) phones need the debug APK.
 
 ## 5. Android installation (sideloaded)
 

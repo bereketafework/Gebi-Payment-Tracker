@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Turns on automatic deploys without a GitHub runner: a systemd timer runs infra/scripts/auto-deploy.sh every
-# 2 minutes, which deploys each `production` release from CI using the images on GHCR.
+# 2 minutes, which deploys each `production` release from CI using the images on GHCR, and publishes the APK
+# of each GitHub release on the /download page.
 #
 #   sudo bash infra/scripts/install-auto-deploy.sh
 #
@@ -52,6 +53,17 @@ main() {
   set_env "$infra/.env" "$user" GEBI_API_IMAGE "ghcr.io/$owner/gebi-api"
   set_env "$infra/.env" "$user" GEBI_WEB_IMAGE "ghcr.io/$owner/gebi-web"
 
+  # Folders the deploy writes to as $user: backups, and the APK downloads Caddy serves. Docker creates a
+  # missing bind-mount folder owned by root, which would then block both.
+  local downloads dir
+  downloads="$(sed -n 's/^GEBI_DOWNLOADS_DIR=//p' "$infra/.env" | tail -n 1 | tr -d '"'"'")"
+  downloads="${downloads:-./downloads}"
+  [[ "$downloads" == /* ]] || downloads="$infra/${downloads#./}"
+  for dir in "$infra/backups" "$downloads"; do
+    mkdir -p "$dir"
+    chown "$user:" "$dir"
+  done
+
   cat >/etc/systemd/system/gebi-auto-deploy.service <<EOF
 [Unit]
 Description=Deploy the latest Gebi release
@@ -83,6 +95,7 @@ EOF
 
   echo
   echo "Automatic deployment is on (images from ghcr.io/$owner). The server checks GitHub every 2 minutes."
+  echo "The Android app of each GitHub release (tag vX.Y.Z) is published on /download the same way."
   echo "Follow deploys with:  journalctl -u gebi-auto-deploy -f"
 }
 
