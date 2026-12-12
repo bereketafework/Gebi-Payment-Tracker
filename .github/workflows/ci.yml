@@ -1,5 +1,6 @@
-# Pull requests: checks only. Push to main (a merge): checks, then images on GHCR tagged main-<sha>,
-# then the deploy job on the self-hosted runner (backup → migrate → restart → health check → rollback).
+# Pull requests: checks only. Push to main (a merge): checks, then images on GHCR tagged main-<sha>, then
+# the `production` branch moves to the commit (a server without a runner polls it: infra/scripts/auto-deploy.sh)
+# and, if enabled, the deploy job on the self-hosted runner (backup → migrate → restart → health check → rollback).
 # The Android APK still ships only from release tags (release.yml), so phones are not prompted per merge.
 name: CI
 
@@ -105,6 +106,13 @@ jobs:
           name: android-test-reports
           path: android/app/build/reports/tests
           retention-days: 7
+      # Installable test app: Actions → this run → Artifacts → gebi-debug-apk.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gebi-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
 
   images:
     name: Docker images (pushed to GHCR)
@@ -145,6 +153,20 @@ jobs:
           tags: ghcr.io/${{ steps.meta.outputs.owner }}/gebi-web:${{ steps.meta.outputs.tag }}
           cache-from: type=gha,scope=web
           cache-to: type=gha,mode=max,scope=web
+
+  # For a server without a runner: it polls this branch and deploys each release itself
+  # (infra/scripts/auto-deploy.sh, installed with infra/scripts/install-auto-deploy.sh).
+  release:
+    name: Release to production (server pulls it)
+    needs: [backend, migrations, web, images]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Move the production branch to this commit
+        run: git push --force origin "HEAD:refs/heads/production"
 
   deploy:
     name: Deploy to the server

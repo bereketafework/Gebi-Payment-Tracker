@@ -129,6 +129,28 @@ Release: `git tag v1.1.0 && git push origin v1.1.0`. Redeploy an existing versio
 Run workflow → version*. Redeploy a `main` build: re-run its *Deploy to the server* job in the CI run, or on the
 server `infra/scripts/deploy.sh main-<sha>`. The server's current version is in `infra/.deployed-version`.
 
+### Without a runner (public repository, home server)
+
+A self-hosted runner on a public repository is a risk (see step 2 above). Instead, the server can fetch each
+release itself. When every check passes on `main`, CI's *Release to production* job moves the `production`
+branch to that commit. A systemd timer on the server checks that branch every 2 minutes, downloads the
+`main-<sha>` images and runs `deploy.sh` (backup, migrate, restart, health check, rollback). No inbound access
+and no GitHub secrets are needed on the server, as long as the GHCR packages are public; for private packages,
+run `docker login ghcr.io` once as the server user with a token that has `read:packages`.
+
+On the server, in a clone of this repository that has `infra/.env`:
+
+```bash
+git pull
+sudo bash infra/scripts/install-auto-deploy.sh     # sets GEBI_API_IMAGE/GEBI_WEB_IMAGE to GHCR, starts the timer
+journalctl -u gebi-auto-deploy -f                  # follow deploys
+```
+
+The clone then follows `production` (detached HEAD), so don't edit tracked files there. Untracked files such as
+`infra/.env` and `infra/docker-compose.override.yml` are kept. A release that fails to deploy is rolled back and
+skipped until `production` moves again; retry it with `rm .git/gebi-deploy-failed && bash infra/scripts/auto-deploy.sh`.
+Leave `GEBI_AUTO_DEPLOY` unset so the runner job stays off.
+
 ## 5. Android installation (sideloaded)
 
 The app needs `RECEIVE_SMS`/`READ_SMS`/`SEND_SMS`, which Google Play only grants to default SMS apps, so

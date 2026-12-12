@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Deploys the latest `production` release on this server, without a GitHub runner.
+#
+# For every merge to main, CI pushes images tagged main-<sha> to GHCR and, once the checks pass, moves the
+# `production` branch to that commit. A systemd timer runs this script every 2 minutes (install it once with
+# sudo bash infra/scripts/install-auto-deploy.sh). When `production` points to a release that is not live
+# yet, it downloads the images, checks out that commit (compose file, Caddyfile, scripts) and runs
+# scripts/deploy.sh: backup → migrate → restart → health check → rollback on failure.
+#
+# Deploy right away instead of waiting for the timer:  bash infra/scripts/auto-deploy.sh
+# A release that failed to deploy is not retried until `production` moves again. To retry it anyway:
+#   rm .git/gebi-deploy-failed && bash infra/scripts/auto-deploy.sh
+
+# Reads KEY from .env in the current directory.
+env_get() { sed -n "s/^$1=//p" .env | tail -n 1; }
+
+# Removes this server's images of a repository except the given tags.
+remove_images_except() {
+  local name="$1" ref
+  shift
+  [[ -n "$name" ]] || return 0
+  docker images "$name" --format '{{.Repository}}:{{.Tag}}' | while read -r ref; do
+    case " $* " in
+      *" ${ref##*:} "*) ;;
+      *) docker image rm "$ref" >/dev/null 2>&1 || true ;;
+    esac
+  done
+}
+
+# Everything runs inside main() so bash has read the whole file before the checkout below replaces it.
+main() {
+  set -euo pipefail
+
+  local infra repo branch failed sha version current
+  infra="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+  repo="$(cd "$infra/.." && pwd)"
+  branch="${DEPLOY_BRANCH:-production}"
+  failed="$repo/.git/gebi-deploy-failed"
+  cd "$repo"
+
+  # The timer and a manual run must not deploy at the same time.
+  exec 9>"$repo/.git/gebi-auto-deploy.lock"
+  if ! flock -n 9; then
+    echo "Another deploy is already running."
+    return 0
+  fi
+
+  if ! git fetch --quiet origin "+refs/heads/$branch:refs/remotes/origin/$branch"; then
+    echo "Could not fetch '$branch' from GitHub (offline, or CI has not released anything yet). Will retry."
+    return 0
+  fi
+
+  sha="$(git rev-parse "origin/$branch")"
+  version="main-${sha:0:7}" # the tag CI gives this commit's images
+  current="$(cat "$infra/.deployed-version" 2>/dev/null || true)"
+  [[ "$current" == "$version" ]] && return 0
+  [[ -f "$failed" && "$(<"$failed")" == "$version" ]] && return 0
+
+  if [[ ! -f "$infra/.env" ]]; then
+    echo "Missing $infra/.env (docs/deployment.md, §2)." >&2
+    return 1
+  fi
+
+  echo "Deploying $version: $(git log -1 --format=%s "$sha")"
+  cd "$infra"
+
+  # Download first: a network failure changes nothing and is retried on the next run.
+  if ! GEBI_VERSION="$version" docker compose pull --quiet api worker migrate web; then
+    echo "Could not download the $version images. Will retry."
+    return 0
+  fi
+
+  # The compose file, Caddyfile and scripts of this release. Untracked files (.env,
+  # docker-compose.override.yml, backups/) are left alone.
+  git -C "$repo" checkout --quiet --force --detach "$sha"
+
+  # deploy.sh only backs up when it knows a previous version; cover the first automatic deploy too.
+  if [[ -z "$current" ]] && docker compose ps --status running --services | grep -qx postgres; then
+    ./scripts/backup.sh "pre-$version"
+  fi
+
+  if ! ./scripts/deploy.sh "$version"; then
+    echo "$version" >"$failed"
+    echo "!! $version was not deployed (see above). It is skipped until production moves again." >&2
+    return 1
+  fi
+  rm -f "$failed"
+
+  # Manual `docker compose` commands in infra/ use the live version from now on.
+  if grep -q '^GEBI_VERSION=' .env; then
+    sed -i "s|^GEBI_VERSION=.*|GEBI_VERSION=$version|" .env
+  else
+    echo "GEBI_VERSION=$version" >>.env
+  fi
+
+  # Keep this release and the one before it (for a manual rollback); remove older images.
+  remove_images_except "$(env_get GEBI_API_IMAGE)" "$version" "$current" || true
+  remove_images_except "$(env_get GEBI_WEB_IMAGE)" "$version" "$current" || true
+  echo "Deployed $version."
+}
+
+main "$@"
+exit
