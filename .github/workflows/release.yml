@@ -142,7 +142,7 @@ jobs:
           rsync -a --delete --exclude .env --exclude secrets/ --exclude backups/ --exclude .deployed-version \
             infra/ "$GEBI_HOME/infra/"
           chmod +x "$GEBI_HOME"/infra/scripts/*.sh
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: github.event_name == 'push'
         with:
           name: apk
