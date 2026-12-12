@@ -63,6 +63,7 @@ cd android && ./gradlew testDebugUnitTest assembleDebug
 
 ## Production
 
-One Ubuntu server, Docker Compose, automatic HTTPS, push-button releases from GitHub through a self-hosted
-runner. See **[docs/deployment.md](docs/deployment.md)**. Tag `vX.Y.Z` → images on GHCR, signed APK, deploy,
+One Ubuntu server, Docker Compose, automatic HTTPS, deploys from GitHub through a self-hosted runner. See
+**[docs/deployment.md](docs/deployment.md)**. Merge to `main` → checks pass → server deployed automatically.
+Tag `vX.Y.Z` → images on GHCR, signed APK, deploy,
 phones offered the update.

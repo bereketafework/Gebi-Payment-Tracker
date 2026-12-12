@@ -40,8 +40,9 @@ export default defineConfig({
       },
       workbox: {
         // Offline shell: every navigation falls back to the cached index.html; API and sockets never do.
+        // Nor do APK links under /downloads/ (served by Caddy): without this the SPA would answer them.
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/socket\.io\//, /^\/health\//, /^\/metrics/],
+        navigateFallbackDenylist: [/^\/api\//, /^\/socket\.io\//, /^\/health\//, /^\/metrics/, /^\/downloads\//],
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2,webmanifest}'],
         cleanupOutdatedCaches: true,
         clientsClaim: true,

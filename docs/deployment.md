@@ -83,22 +83,30 @@ curl -s https://$GEBI_DOMAIN/api/v1/rules/public-key    # → keyId, publicKey
 ## 4. CI/CD with a self-hosted runner
 
 ```
-push / PR ──▶ CI (GitHub-hosted): backend typecheck + rule fixtures + tests + build, migration drift check,
-              web lint/typecheck/tests/build, Android unit tests (Kotlin fixtures) + debug build, image builds
+PR ─────────▶ CI (GitHub-hosted): backend typecheck + rule fixtures + tests + build, migration drift check,
+              web lint/typecheck/tests/build, Android unit tests (Kotlin fixtures) + debug build
+merge to main ▶ the same checks · images → GHCR as main-<sha> ·
+              deploy job on the self-hosted runner (once backend, migrations, web and images pass)
+              → backup → migrate → restart → health check → rollback on failure        (server only, no APK)
 tag vX.Y.Z ─▶ Release: images → GHCR · signed APK → GitHub release ·
-              deploy job on the self-hosted runner → backup → migrate → restart → health check → rollback on failure
-              → APK copied to /downloads and announced to phones (in-app update prompt)
+              the same deploy job → APK copied to /downloads and announced to phones (in-app update prompt)
 ```
+
+Every merge to `main` reaches the server a few minutes later. Merges queue in commit order: a deploy in
+progress is never cancelled, and a newer merge replaces an older one still waiting. Android tests do not block
+a server deploy, because the APK only ships from tags, so phones are not prompted on every merge.
 
 Runner setup (on the server, as a dedicated user that is in the `docker` group):
 
 1. GitHub → repo → Settings → Actions → Runners → *New self-hosted runner* → Linux; follow the commands
    in `/opt/gebi/runner`; add the label **`gebi`**; install as a service (`sudo ./svc.sh install && sudo ./svc.sh start`).
-2. The runner only executes the `deploy` job of `release.yml` (tags) and manual dispatches. **Never let
-   pull requests from forks run on it**: the docker group is root-equivalent. Keep the repository private,
-   or set *Require approval for all outside collaborators*.
-3. Create the `production` environment (Settings → Environments) with required reviewers if you want a
-   manual gate, and add:
+   Register **one** runner with this label: it runs one job at a time, so deploys from `main` and from tags
+   never overlap on the server.
+2. The runner only executes the `deploy` jobs of `ci.yml` (pushes to `main`) and `release.yml` (tags and
+   manual dispatches). **Never let pull requests from forks run on it**: the docker group is root-equivalent.
+   Keep the repository private, or set *Require approval for all outside collaborators*.
+3. Create the `production` environment (Settings → Environments), and add the values below. Required
+   reviewers there make every deploy, including each merge to `main`, wait for an approval click.
 
 | Kind | Name | Value |
 |---|---|---|
@@ -107,6 +115,7 @@ Runner setup (on the server, as a dedicated user that is in the `docker` group):
 | secret | `RELEASE_PUBLISH_TOKEN` | same value as in the server `.env` |
 | variable | `GEBI_SERVER_URL` | `https://gebi.example.com` (baked into the APK as the default server) |
 | variable | `GEBI_RULES_PUBLIC_KEY`, `GEBI_RULES_KEY_ID` | from `/rules/public-key` |
+| **repository** variable | `GEBI_AUTO_DEPLOY` | `true` to deploy every merge to `main`. Set it under Settings → Secrets and variables → Actions → *Variables* (not on the environment: the job's `if` cannot see environment variables). Set it once the runner is online (a deploy job with no runner waits up to a day and holds back later merges); anything else turns it off |
 | variable | `GEBI_HOME`, `GEBI_DOWNLOADS_DIR` | optional; default `/opt/gebi`, `/srv/gebi/downloads` |
 | variable | `FIREBASE_APP_ID`, `FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID`, `FIREBASE_SENDER_ID` | optional; enables FCM push in the APK (pair with `firebase.json` on the server) |
 
@@ -117,7 +126,8 @@ keytool -genkeypair -v -keystore release.jks -alias gebi -keyalg RSA -keysize 40
 ```
 
 Release: `git tag v1.1.0 && git push origin v1.1.0`. Redeploy an existing version: *Actions → Release →
-Run workflow → version*.
+Run workflow → version*. Redeploy a `main` build: re-run its *Deploy to the server* job in the CI run, or on the
+server `infra/scripts/deploy.sh main-<sha>`. The server's current version is in `infra/.deployed-version`.
 
 ## 5. Android installation (sideloaded)
 

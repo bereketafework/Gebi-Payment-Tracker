@@ -10,16 +10,11 @@ import { useT } from '../../i18n';
 import { isApiError } from '../../lib/api/client';
 import { appApi, itemsOf } from '../../lib/api/endpoints';
 import type { AndroidRelease } from '../../lib/api/types';
+import { formatBytes } from '../../lib/bytes';
 import { formatDateTime } from '../../lib/dates';
 import { qk, queryClient } from '../../lib/query-client';
 import { usePrefs } from '../../stores/prefs';
 import { toast } from '../../stores/toast';
-
-function formatBytes(n: number): string {
-  if (!Number.isFinite(n) || n <= 0) return '—';
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
-  return `${(n / 1024 / 1024).toFixed(1)} MB`;
-}
 
 /**
  * Release list. Contract v1 only has `GET /app/android/latest`, so when the admin list endpoint is
@@ -51,6 +46,7 @@ function PublishForm({ latest }: { latest?: AndroidRelease }) {
       toast.success(`Published ${r.versionName}`, 'Phones see the update on their next check.');
       setForm(EMPTY_FORM);
       void queryClient.invalidateQueries({ queryKey: qk.androidReleases });
+      void queryClient.invalidateQueries({ queryKey: qk.androidLatest });
     },
   });
   const set = (k: keyof typeof EMPTY_FORM) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));

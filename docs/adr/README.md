@@ -61,6 +61,9 @@ circular-import pitfalls.
 
 **Context.** The deployment target is one Ubuntu server on site; the team is small.
 **Decision.** Compose stack (Caddy, API, worker, web, PostgreSQL, Valkey; optional Prometheus, Loki, Alloy
-and Grafana). Releases are tag-driven: GHCR images, then deploy through a self-hosted GitHub runner with a
-backup, migrations, a health gate and rollback. Watchtower (archived) and Promtail (EOL) are not used.
-**Consequences.** Deploys are explicit and auditable. The runner host must be protected (no fork PRs).
+and Grafana). Every merge to `main` deploys the server once its checks pass (GHCR images tagged
+`main-<sha>`); app releases are tag-driven (`vX.Y.Z`: images, signed APK, deploy). Both deploy through a
+self-hosted GitHub runner with a backup, migrations, a health gate and rollback. Watchtower (archived) and
+Promtail (EOL) are not used.
+**Consequences.** Deploys are auditable: each one is a CI run tied to a commit. `main` must stay deployable,
+and migrations additive. The runner host must be protected (no fork PRs).

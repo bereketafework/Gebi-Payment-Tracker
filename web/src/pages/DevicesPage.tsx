@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 import { Badge } from '../components/ui/Badge';
+import { buttonClasses } from '../components/ui/button-classes';
 import { Card, CardBody, CardHeader, PageHeader } from '../components/ui/Card';
 import { PageSpinner } from '../components/ui/Spinner';
 import { EmptyState, ErrorState } from '../components/ui/States';
@@ -108,6 +110,12 @@ export function DevicesPage() {
             icon="📱"
             title="No capture phone linked"
             body="Install the Gebi Android app on the phone that receives your bank SMS, log in, and choose this shop as the capture shop."
+            action={
+              <Link to="/download" className={buttonClasses('primary')}>
+                <span aria-hidden="true">⬇</span>
+                {t('nav.downloadApp')}
+              </Link>
+            }
           />
         </Card>
       ) : (

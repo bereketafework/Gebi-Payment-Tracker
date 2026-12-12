@@ -1,8 +1,20 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 import { useT } from '../../i18n';
 import { usePrefs } from '../../stores/prefs';
 
-export function AuthLayout({ title, children, footer }: { title: string; children: ReactNode; footer: ReactNode }) {
+export function AuthLayout({
+  title,
+  children,
+  footer,
+  appLink = true,
+}: {
+  title: string;
+  children: ReactNode;
+  footer: ReactNode;
+  /** Show the "Get the Android app" link under the card (off on the download page itself). */
+  appLink?: boolean;
+}) {
   const t = useT();
   const locale = usePrefs((s) => s.locale);
   const setLocale = usePrefs((s) => s.setLocale);
@@ -29,6 +41,14 @@ export function AuthLayout({ title, children, footer }: { title: string; childre
             {children}
           </div>
           <p className="mt-5 text-center text-sm text-slate-600 dark:text-slate-400">{footer}</p>
+          {appLink && (
+            <p className="mt-3 text-center text-sm">
+              <Link to="/download" className="inline-flex items-center gap-1.5 font-medium text-teal-700 hover:underline dark:text-teal-400">
+                <span aria-hidden="true">⬇</span>
+                {t('nav.downloadApp')}
+              </Link>
+            </p>
+          )}
         </div>
       </div>
     </div>

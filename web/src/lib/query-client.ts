@@ -36,4 +36,5 @@ export const qk = {
   adminRules: ['admin', 'rules'] as const,
   adminUnknown: ['admin', 'rules', 'unknown'] as const,
   androidReleases: ['admin', 'app', 'android'] as const,
+  androidLatest: ['app', 'android', 'latest'] as const,
 };

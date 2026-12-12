@@ -34,6 +34,7 @@ Node ≥ 20.19 (CI and the Docker build use Node 22). `.npmrc` sets fetch retrie
 | Path | Page | Who |
 |---|---|---|
 | `/login`, `/register` | Auth | anonymous |
+| `/download` | Latest Android APK (`GET /app/android/latest`): download button, install steps, changelog, SHA-256. Linked from the auth pages, the sidebar and the empty Devices page | anyone |
 | `/` | Dashboard: today's totals, live feed, spoof warnings | members |
 | `/transactions` | Filters, infinite list, detail drawer (`?tx=<id>`), re-verify, manual add | members (manual add: owner/manager) |
 | `/verify` | Manual receipt verification + history | members |

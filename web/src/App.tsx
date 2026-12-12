@@ -24,12 +24,15 @@ const StatsPage = lazy(() => import('./pages/StatsPage').then((m) => ({ default:
 const AdminConfigPage = lazy(() => import('./pages/admin/AdminConfigPage').then((m) => ({ default: m.AdminConfigPage })));
 const AdminRulesPage = lazy(() => import('./pages/admin/AdminRulesPage').then((m) => ({ default: m.AdminRulesPage })));
 const AdminAppPage = lazy(() => import('./pages/admin/AdminAppPage').then((m) => ({ default: m.AdminAppPage })));
+const DownloadPage = lazy(() => import('./pages/DownloadPage').then((m) => ({ default: m.DownloadPage })));
 
 const suspense = (node: ReactNode) => <Suspense fallback={<PageSpinner />}>{node}</Suspense>;
 
 const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   { path: '/register', element: <RegisterPage /> },
+  // Public: the latest Android APK, for anyone (signed in or not).
+  { path: '/download', element: suspense(<DownloadPage />) },
   {
     // Fullscreen counter display, outside the app shell.
     path: '/cashier',

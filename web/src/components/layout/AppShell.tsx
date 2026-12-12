@@ -174,6 +174,15 @@ export function AppShell() {
       {user?.isAdmin && <NavSection title={t('nav.admin')} items={adminNav} onNavigate={() => setMenuOpen(false)} />}
       <div className="mt-auto space-y-1 border-t border-slate-200 pt-3 dark:border-slate-800">
         <NavLink
+          to="/download"
+          className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+        >
+          <span aria-hidden="true" className="w-5 text-center">
+            ⬇
+          </span>
+          {t('nav.downloadApp')}
+        </NavLink>
+        <NavLink
           to="/invitations"
           className="flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
         >

@@ -1,3 +1,6 @@
+# Pull requests: checks only. Push to main (a merge): checks, then images on GHCR tagged main-<sha>,
+# then the deploy job on the self-hosted runner (backup → migrate → restart → health check → rollback).
+# The Android APK still ships only from release tags (release.yml), so phones are not prompted per merge.
 name: CI
 
 on:
@@ -10,7 +13,9 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A newer PR push supersedes the old run. On main never cancel: the run may be mid-deploy, and
+  # queuing keeps deploys in commit order (a newer queued run replaces an older queued one).
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   backend:
@@ -102,23 +107,79 @@ jobs:
           retention-days: 7
 
   images:
-    name: Docker images build
+    name: Docker images (pushed to GHCR)
     runs-on: ubuntu-latest
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      owner: ${{ steps.meta.outputs.owner }}
+      tag: ${{ steps.meta.outputs.tag }}
     steps:
       - uses: actions/checkout@v5
+      - id: meta
+        # Immutable per-commit tag; `latest` and X.Y.Z stay reserved for tagged releases.
+        run: |
+          echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+          echo "tag=main-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@v6
         with:
           context: .
           file: backend/Dockerfile
-          push: false
+          push: true
+          tags: ghcr.io/${{ steps.meta.outputs.owner }}/gebi-api:${{ steps.meta.outputs.tag }}
           cache-from: type=gha,scope=api
           cache-to: type=gha,mode=max,scope=api
       - uses: docker/build-push-action@v6
         with:
           context: web
           file: web/Dockerfile
-          push: false
+          push: true
+          tags: ghcr.io/${{ steps.meta.outputs.owner }}/gebi-web:${{ steps.meta.outputs.tag }}
           cache-from: type=gha,scope=web
           cache-to: type=gha,mode=max,scope=web
+
+  deploy:
+    name: Deploy to the server
+    # Gated on everything that ships to the server. Android is not a gate: its APK ships from tags only.
+    needs: [backend, migrations, web, images]
+    # Opt-in switch (Settings → Variables → GEBI_AUTO_DEPLOY = true) set once the runner is online:
+    # without a runner this job would wait in the queue for a day, holding back every later merge.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.GEBI_AUTO_DEPLOY == 'true'
+    runs-on: [self-hosted, linux, gebi]
+    timeout-minutes: 30
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+    env:
+      GEBI_HOME: ${{ vars.GEBI_HOME || '/opt/gebi' }}
+      GEBI_API_IMAGE: ghcr.io/${{ needs.images.outputs.owner }}/gebi-api
+      GEBI_WEB_IMAGE: ghcr.io/${{ needs.images.outputs.owner }}/gebi-web
+      VERSION: ${{ needs.images.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: infra
+      - name: Sync infra (keeps .env, secrets, backups on the server)
+        run: |
+          mkdir -p "$GEBI_HOME/infra"
+          rsync -a --delete --exclude .env --exclude secrets/ --exclude backups/ --exclude .deployed-version \
+            infra/ "$GEBI_HOME/infra/"
+          chmod +x "$GEBI_HOME"/infra/scripts/*.sh
+      - name: Log in to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GHCR_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Deploy
+        run: '"$GEBI_HOME/infra/scripts/deploy.sh" "$VERSION"'
+      - name: Log out of GHCR
+        if: always()
+        run: docker logout ghcr.io

@@ -431,9 +431,10 @@ export interface AndroidRelease {
   versionName: string;
   url: string;
   sha256: string;
-  sizeBytes: number;
+  /** null when the release was published without a size. */
+  sizeBytes: number | null;
   minSupportedVersionCode: number;
-  changelog: string;
+  changelog: string | null;
   publishedAt: string;
 }
 
