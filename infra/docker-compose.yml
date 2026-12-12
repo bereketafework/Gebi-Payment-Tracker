@@ -37,7 +37,9 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-gebi}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB:-gebi}
-    volumes: [pgdata:/var/lib/postgresql/data, ./backups:/backups]
+    # No ./backups mount: backup.sh streams pg_dump to the host, and a bind mount makes Docker create
+    # infra/backups owned by root, which then blocks backups run as the deploy user.
+    volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s

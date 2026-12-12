@@ -9,6 +9,10 @@ LABEL="${1:-manual}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 FILE="backups/gebi-$STAMP-$LABEL.dump"
 mkdir -p backups
+if [ ! -w backups ]; then
+  echo "backup failed: $(pwd)/backups is not writable by $(id -un). Fix: sudo chown -R $(id -un): $(pwd)/backups" >&2
+  exit 1
+fi
 docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc -Z 6' > "$FILE"
 [ -s "$FILE" ] || { echo "backup failed: empty file" >&2; rm -f "$FILE"; exit 1; }
 echo "backup written: $FILE ($(du -h "$FILE" | cut -f1))"
