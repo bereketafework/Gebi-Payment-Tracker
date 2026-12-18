@@ -34,7 +34,7 @@
     "@socket.io/redis-adapter": "^8.3.0",
     "@socket.io/redis-emitter": "^5.1.0",
     "argon2": "^0.45.2",
-    "bullmq": "^6.7.13",
+    "bullmq": "^6.7.14",
     "cheerio": "^1.2.0",
     "firebase-admin": "^14.6.0",
     "helmet": "^9.0.0",
